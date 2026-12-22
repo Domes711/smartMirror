@@ -170,13 +170,19 @@ echo "  logs: $LOG_DIR"
 echo
 
 # 1. MQTT broker ------------------------------------------------------------
+# Always start a fresh broker rather than reusing one that's already up —
+# a reused broker keeps whatever it last had retained (notably
+# smartmirror/global/presence), so the camera daemon would see a stale
+# "present" and jump straight to face mode instead of starting in idle.
 if command -v mosquitto >/dev/null; then
-  if mosquitto_pub -h 127.0.0.1 -p 1883 -t smartmirror/dev/ping -m 1 >/dev/null 2>&1; then
-    echo "▸ mosquitto already running on :1883 — reusing it"
-  else
-    run_bg "mosquitto" "mosquitto.log" mosquitto -c "$DEV_DIR/mosquitto.dev.conf"
+  EXISTING_MOSQUITTO_PID="$(lsof -ti tcp:1883 -sTCP:LISTEN 2>/dev/null || true)"
+  if [ -n "$EXISTING_MOSQUITTO_PID" ]; then
+    echo "▸ stopping mosquitto already running on :1883 (pid $EXISTING_MOSQUITTO_PID) to clear stale retained state"
+    kill $EXISTING_MOSQUITTO_PID 2>/dev/null || true
     sleep 1
   fi
+  run_bg "mosquitto" "mosquitto.log" mosquitto -c "$DEV_DIR/mosquitto.dev.conf"
+  sleep 1
 else
   echo "✗ mosquitto not found — install it: brew install mosquitto"
   exit 1
