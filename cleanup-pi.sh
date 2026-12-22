@@ -9,9 +9,12 @@
 # config, and any @reboot/autostart entries that launch the mirror.
 #
 # Deliberately does NOT back up anything — real config (calendar ID,
-# passwords…) and per-Pi state (backend/var/: the SQLite DB, enrolled faces,
-# module assets/drafts) are gone once this runs. Back them up yourself first
-# if you need them (e.g. `cp -a backend/var ~/backend-var-backup`).
+# passwords…) and per-Pi state (backend/var/: enrolled face photos, the face
+# model, mic recordings, module-install drafts) are gone once this runs.
+# Back them up yourself first if you need them (e.g.
+# `cp -a backend/var ~/backend-var-backup`). The SQLite DB and module store
+# screenshots live in backend/data/ now and are committed, so they survive a
+# fresh clone on their own.
 #
 # Usage (on the Pi):  ~/smartMirror/cleanup-pi.sh
 set -u
@@ -67,7 +70,7 @@ rm -rf "$HOME/MagicMirror" "$HOME/ld2450"
 # Upstream git checkouts + their own .venv, cloned under $HOME (not backend/,
 # since they are not this repo's code — see backend/README.md's mic section).
 # Nothing per-Pi lives here — the actual settings (device/wake_word/…) are
-# mic_config rows in backend/var/smartmirror.db, not these checkouts.
+# mic_config rows in backend/data/smartmirror.db, not these checkouts.
 echo "▸ Removing wyoming-satellite / wyoming-openwakeword checkouts…"
 rm -rf "$HOME/wyoming-satellite" "$HOME/wyoming-openwakeword"
 

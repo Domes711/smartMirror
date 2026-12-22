@@ -3,9 +3,12 @@
 # ~/smartMirror checkout itself. Use before a from-scratch bootstrap.
 #
 # Deliberately does NOT back up anything (neither this script nor
-# cleanup-pi.sh does) — real config, the SQLite DB, enrolled faces, module
-# assets/drafts, all of it is gone once this runs. Back up backend/var/ and
-# MagicMirror/config/config.js yourself first if you need them.
+# cleanup-pi.sh does) — real config, enrolled faces, module drafts, all of it
+# is gone once this runs. Back up backend/var/ and MagicMirror/config/config.js
+# yourself first if you need them. The SQLite DB and module store screenshots
+# (backend/data/) come back from the next git clone — but only as of the last
+# commit, so push/commit any DB change (new profile, scene layout, …) first
+# if you don't want it lost.
 #
 # Usage (on the Pi):  ~/smartMirror/nuke-pi.sh
 #                or:  bash nuke-pi.sh          (from inside the repo)

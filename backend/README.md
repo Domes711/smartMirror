@@ -83,9 +83,11 @@ pytest all handle on their own.
 
 # Database
 
-One SQLite file, `backend/var/smartmirror.db`, in WAL mode (several processes
+One SQLite file, `backend/data/smartmirror.db`, in WAL mode (several processes
 read it concurrently — WAL lets readers proceed while one writer holds the
-lock, instead of serialising everyone behind `BEGIN EXCLUSIVE`).
+lock, instead of serialising everyone behind `BEGIN EXCLUSIVE`). Unlike the
+rest of per-Pi runtime state (`backend/var/`), this file **is committed to
+git** — see CLAUDE.md's Persistence section for why.
 
 **The full schema, with the reasoning behind every column, is
 `docs/db-schema-cs.md`** (Czech). What follows is the operational summary.
@@ -195,17 +197,18 @@ a timeout). See *Where to pick up*.
 
 ## Blobs stay files
 
-`var/encoded_faces.pickle` (the face model) and
-`var/module-assets/<module_name>/*.png` (store screenshots, referenced by
-path). A blob in SQLite would bloat the file and complicate serving it over
-HTTP for no gain.
+`var/encoded_faces.pickle` (the face model, gitignored) and
+`data/screenshots/<module_name>.png` (store screenshots, flat — no
+per-module subfolder — referenced by path, committed alongside the DB). A
+blob in SQLite would bloat the file and
+complicate serving it over HTTP for no gain.
 
 ## Debug on the Pi
 
 ```bash
-sqlite3 ~/smartMirror/backend/var/smartmirror.db .tables
-sqlite3 ~/smartMirror/backend/var/smartmirror.db 'select * from scene_windows'
-sqlite3 ~/smartMirror/backend/var/smartmirror.db \
+sqlite3 ~/smartMirror/backend/data/smartmirror.db .tables
+sqlite3 ~/smartMirror/backend/data/smartmirror.db 'select * from scene_windows'
+sqlite3 ~/smartMirror/backend/data/smartmirror.db \
   'select profile, key, value from monitor_config'
 ```
 
@@ -249,15 +252,22 @@ the device with no value at all.
 
 ## Migrations, during development
 
-**`_m001_initial` is edited in place.** The Pi is wiped and rebuilt when the
-schema changes, so there are no data-preserving migrations and no
-backward-compat shims:
+**`_m001_initial` is edited in place.** Rebuild from scratch when the schema
+changes, so there are no data-preserving migrations and no backward-compat
+shims:
 
 ```bash
-# on the Pi
-rm ~/smartMirror/backend/var/smartmirror.db*
+# on the Pi (or locally)
+rm ~/smartMirror/backend/data/smartmirror.db*
+rm -rf ~/smartMirror/backend/data/screenshots
 cd ~/smartMirror && ./setup.sh      # re-seeds the catalog; scenes are re-created by hand
 ```
+
+`smartmirror.db` is **committed** (see the Database section above), so this
+throws away whatever was in the working tree — commit or stash first if it
+holds anything worth keeping. The append-only migration rule ("add the next
+`@migration`, never edit a released one") starts applying for real once the
+committed DB holds data a reset would actually lose.
 
 The append-only rule ("add the next `@migration`, never edit a released one")
 starts applying once the DB holds state that cannot be re-created by hand.
@@ -579,9 +589,12 @@ instance is silently dropped and app notifications stop arriving.
 function at all. Nothing is fetched at request time — the store screen reads
 SQLite.
 
-The **community catalog** is a one-time import by `store_import.py`, run by
-hand via the repo-root `./import-store.sh` (arguments pass through) — not by
-`setup.sh`/`deploy.sh`:
+The **community catalog** is already in the committed `smartmirror.db` — a
+fresh clone has it with no extra step. Refreshing it from upstream is a
+manual re-import by `store_import.py`, run by hand via the repo-root
+`./import-store.sh` (arguments pass through) — not by `setup.sh`/`deploy.sh`,
+and its result (changes to the committed DB + `data/screenshots/`) needs a
+commit like any other change:
 
 1. clone/pull github.com/Domes711/MMM-store into `var/mmm-store`
    (`--src DIR` uses an existing checkout; `MMM_STORE_REPO` /
@@ -592,8 +605,9 @@ hand via the repo-root `./import-store.sh` (arguments pass through) — not by
 3. per `modules/<name>/mm-store.json`: `name`/`description` →
    `module_catalog` label/description cs+en, `wizard` → `module_fields`
    (label cs/en, required, type, help, options, `default` as placeholder),
-   `tags` → `module_tags`, `screenshots` → copied to
-   `var/module-assets/<name>/` + `module_screenshots`.
+   `tags` → `module_tags`, `screenshots` → copied flat into
+   `data/screenshots/` as `<name>.png` (`-2`/`-3`/… for extras) +
+   `module_screenshots`.
 
 `custom`/`ai` rows are never touched, `installed` rows keep their source,
 and `community` rows no longer in the store are deleted (`--keep-stale` to

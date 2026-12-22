@@ -115,6 +115,6 @@ echo "  curl -s http://127.0.0.1:8000/store/catalog | head -c 120; echo   # modu
 echo "  curl -sk -o /dev/null -w '%{http_code}\\n' $FRONTEND_SCHEME://127.0.0.1:8090/   # frontend"
 echo "  systemctl status radar display scenes modules mic camera-supervisor mirror-gateway mirror-control"
 echo "  pm2 status MagicMirror"
-echo "  sqlite3 backend/var/smartmirror.db .tables              # DB state"
+echo "  sqlite3 backend/data/smartmirror.db .tables              # DB state"
 echo
 echo "Frontend app:  $FRONTEND_SCHEME://<pi>:8090"

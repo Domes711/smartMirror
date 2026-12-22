@@ -4,7 +4,7 @@
 Starts the MQTT connection (features.modules.mqtt) and the HTTP server for
 catalog reads plus two static trees:
 
-    /module-assets/<type>/<file>      store screenshots (var/module-assets)
+    /module-assets/<type>/<file>      store screenshots (data/screenshots)
     /module-installed/<name>/<file>   a live module's own files (demo.html,
                                        its node_helper.js, …) — the frontend's
                                        preview <iframe> for an *installed*

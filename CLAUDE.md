@@ -158,9 +158,10 @@ React **`frontend/`**, and the vendored **`MagicMirror/`** fork.
     `/api/modules/*` (the AI builder's pre-MQTT HTTP surface) is deliberately
     **not** routed — it doesn't exist on the backend any more; that frontend
     gap is tracked separately, not papered over here.
-  - `backend/var/` — **per-Pi runtime state, gitignored**: `smartmirror.db`,
-    `dataset/`, `encoded_faces.pickle`, `module-assets/`, `mic-recordings/`,
-    `module-drafts/`.
+  - `backend/var/` — **per-Pi runtime state, gitignored**: `dataset/`,
+    `encoded_faces.pickle`, `mic-recordings/`, `module-drafts/`. The SQLite
+    DB (`smartmirror.db`) and module store screenshots (`screenshots/`)
+    moved to `backend/data/` (see below) and **are** committed.
   - `backend/tests/`, `backend/features/tests/`, `backend/features/<name>/tests/`,
     `backend/shared/tests/`, `backend/data/tests/` — 292 tests, hardware-free
     (picamera2/serial/GPIO/RPi.GPIO are lazily imported), so the whole suite
@@ -212,9 +213,12 @@ React **`frontend/`**, and the vendored **`MagicMirror/`** fork.
 
 ### Persistence: one SQLite DB
 
-`backend/var/smartmirror.db` (WAL mode — several processes read it) holds all
+`backend/data/smartmirror.db` (WAL mode — several processes read it) holds all
 persistent state: scenes and per-profile module instances, the module catalog,
-radar calibration and profiles.
+radar calibration and profiles. **Committed and versioned in git** (a
+deliberate departure from the usual "runtime state is gitignored" rule — see
+the note below), so the module store catalog, scene layouts and every other
+row travel with the repo instead of needing a separate seed/import step.
 
 **Modules: three layers.** `module_catalog` is what is *available* (one row per
 module; `id` is the identity everything FKs to, `module_name` is the folder on
@@ -236,28 +240,36 @@ leaving orphans behind. `profiles.is_default = 1` marks the profile used when
 nobody is recognized (exactly one row, enforced by a partial unique index);
 deleting it is refused in code.
 
-Binary blobs stay as files: `var/encoded_faces.pickle` (the face model) and
-`var/module-assets/<module_name>/*.png` (store screenshots, referenced by path).
+Binary blobs stay as files: `var/encoded_faces.pickle` (the face model,
+gitignored) and `data/screenshots/<module_name>.png` (store screenshots,
+flat — no per-module subfolder, `-2`/`-3`/… for extra shots — referenced
+by path, committed alongside the DB).
 
-Debug on the Pi with the `sqlite3` CLI:
+Debug on the Pi (or locally) with the `sqlite3` CLI:
 
 ```bash
-sqlite3 ~/smartMirror/backend/var/smartmirror.db .tables
-sqlite3 ~/smartMirror/backend/var/smartmirror.db 'select * from scene_windows'
+sqlite3 ~/smartMirror/backend/data/smartmirror.db .tables
+sqlite3 ~/smartMirror/backend/data/smartmirror.db 'select * from scene_windows'
 ```
 
 **All SQL lives in `backend/data/`** — one module per table (plus
 `device_config.py`, which serves the six identically-shaped `<device>_config`
-tables). Features call functions, never queries; rules (validation, "the
-default profile cannot be deleted", config derivation) stay in the feature.
-See `docs/db-schema-cs.md` for the schema and the reasoning.
+tables), alongside the DB file itself. Features call functions, never
+queries; rules (validation, "the default profile cannot be deleted", config
+derivation) stay in the feature. See `docs/db-schema-cs.md` for the schema
+and the reasoning.
 
 **While the mirror is in development, `_m001_initial` is edited in place.**
-The Pi is wiped and rebuilt when the schema changes (`nuke-pi.sh`, or just
-`rm backend/var/smartmirror.db*` then `./setup.sh`), so there are no
-data-preserving migrations and no backward-compat shims. The append-only rule
-("add the next `@migration`, never edit a released one") starts applying once
-the DB holds something that cannot be re-created by hand.
+Rebuild from scratch with `nuke-pi.sh`, or just
+`rm backend/data/smartmirror.db* && rm -rf backend/data/screenshots` then
+`./setup.sh`, so there are no data-preserving migrations and no
+backward-compat shims. The append-only rule ("add the next `@migration`,
+never edit a released one") starts applying once the DB holds something
+that cannot be re-created by hand — **note this is now a live concern**:
+`smartmirror.db` is committed, so a schema change on top of real data needs
+an actual data-preserving migration, not a `rm` + rebuild, once the DB holds
+anything a reset would lose (enrolled profiles, scene layouts someone built
+by hand, …).
 
 Hardware settings live in `<device>_config` tables as key-value rows:
 `profile = 'default'` rows are the defaults, a row naming a profile overrides
@@ -480,11 +492,13 @@ cd ~/smartMirror && ./setup.sh   # backend (all features) + MagicMirror + fronte
 The module catalog is **seeded into SQLite**, not cloned from a private repo —
 `features.modules.daemon`'s `main()` calls `catalog.seed_builtins()` on every
 boot (idempotent, no network), writing the in-repo built-ins. The community
-catalog is a **one-time import** from the MMM-store repo:
-`cd ~/smartMirror && ./import-store.sh` (clone/pull into `var/mmm-store`,
-repo URLs + stars from modules.magicmirror.builders). Not run by `setup.sh`
-or `deploy.sh` — run it after the first setup, and again only when MMM-store
-changes.
+catalog is already **in `backend/data/smartmirror.db`**, committed — a fresh
+clone + `./setup.sh` has the full ~1400-module catalog with no extra step.
+Re-importing from the MMM-store repo (`cd ~/smartMirror && ./import-store.sh`
+— clone/pull into `var/mmm-store`, repo URLs + stars from
+modules.magicmirror.builders) is only for refreshing that data later, and
+its result — being changes to the committed DB — needs a commit like any
+other change. Not run by `setup.sh` or `deploy.sh`.
 
 **Cleanup before a fresh start:**
 
@@ -565,9 +579,9 @@ mosquitto_pub -h 127.0.0.1 -t smartmirror/scenes/rpc/layout/get \
 ### Database
 
 ```bash
-sqlite3 ~/smartMirror/backend/var/smartmirror.db .tables
-sqlite3 ~/smartMirror/backend/var/smartmirror.db 'select * from scene_windows'
-sqlite3 ~/smartMirror/backend/var/smartmirror.db \
+sqlite3 ~/smartMirror/backend/data/smartmirror.db .tables
+sqlite3 ~/smartMirror/backend/data/smartmirror.db 'select * from scene_windows'
+sqlite3 ~/smartMirror/backend/data/smartmirror.db \
   'select module_name, source from module_catalog where source != "community"'
 ```
 

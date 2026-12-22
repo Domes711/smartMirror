@@ -7,10 +7,17 @@ __pycache__/
 .venv-dev/
 venv/
 
-# Per-Pi backend runtime state — the SQLite DB (scenes, module catalog,
-# radar calibration, profiles), the face dataset + encodings, module store
-# assets. Backed up by cleanup-pi.sh, never committed.
+# Per-Pi backend runtime state — the face dataset + encodings, mic
+# recordings, module-install working state. Backed up by cleanup-pi.sh,
+# never committed. The SQLite DB (backend/data/smartmirror.db) and the
+# module store screenshots (backend/data/screenshots/) now live under
+# backend/data/ instead and ARE committed — see CLAUDE.md.
 backend/var/
+
+# SQLite WAL side-files — recreated from the committed .db on next open,
+# never meaningful to commit themselves.
+backend/data/smartmirror.db-shm
+backend/data/smartmirror.db-wal
 
 # AI module builder working copies — in-progress drafts and modules being
 # edited, deliberately kept inside the feature folder rather than var/

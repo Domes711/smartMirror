@@ -1,4 +1,5 @@
-"""module_screenshots — local preview files under var/module-assets/.
+"""module_screenshots — local preview files under data/screenshots/
+(committed to git, unlike the rest of per-Pi runtime state).
 
 The binary stays a file; the row only holds the path. A blob in SQLite would
 bloat the DB and complicate serving the image over HTTP for no gain.

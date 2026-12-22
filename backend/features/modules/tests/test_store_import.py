@@ -62,11 +62,11 @@ def test_import_writes_catalog_fields_tags_and_screenshots(sandbox, tmp_path):
     assert fields[1]["placeholder"] == "metric"
 
     assert sorted(module_tags.for_module(row["id"])) == ["forecast", "weather"]
-    # the ../ path is ignored, the real one copied into module-assets
+    # the ../ path is ignored, the real one copied flat into module-assets
     assert module_screenshots.paths_for(row["id"]) == [
-        "MMM-OneCallWeather/normal.png"]
+        "MMM-OneCallWeather.png"]
     assert os.path.isfile(os.path.join(
-        sandbox.MODULE_ASSETS_DIR, "MMM-OneCallWeather", "normal.png"))
+        sandbox.MODULE_ASSETS_DIR, "MMM-OneCallWeather.png"))
 
 
 def test_rerun_without_upstream_keeps_the_repo_url(sandbox, tmp_path):

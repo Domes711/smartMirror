@@ -1,7 +1,8 @@
 """Central SQLite database — connection, WAL mode, schema migrations.
 
-One DB file (`backend/var/smartmirror.db`) holds all persistent state: scenes
-and module instances, the module catalog, radar calibration and profiles.
+One DB file (`backend/data/smartmirror.db` — committed to git, see
+CLAUDE.md) holds all persistent state: scenes and module instances, the
+module catalog, radar calibration and profiles.
 
 Several OS processes read it concurrently (the scenes/modules API, the radar
 daemon, the camera supervisor), so WAL mode is mandatory — it lets readers
@@ -262,8 +263,8 @@ def _m001_initial(conn):
         sort        INTEGER NOT NULL DEFAULT 0
     );
 
-    -- Local screenshot files under var/module-assets/. Distinct from
-    -- module_images: these are served off disk, those are fetched remotely.
+    -- Local screenshot files under data/module-assets/ (committed). Distinct
+    -- from module_images: these are served off disk, those fetched remotely.
     CREATE TABLE module_screenshots (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
         module_id   INTEGER NOT NULL REFERENCES module_catalog(id) ON DELETE CASCADE,

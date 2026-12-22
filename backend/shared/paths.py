@@ -24,17 +24,19 @@ MODULES_FEATURE_DIR = os.path.join(FEATURES_DIR, "modules")
 # makes the paths untestable and silently wrong if a unit sets them late.
 def _resolve(name: str):
     var = os.environ.get("MIRROR_VAR_DIR") or os.path.join(BACKEND_DIR, "var")
+    data = os.path.join(BACKEND_DIR, "data")
     mm = os.environ.get("MAGICMIRROR_DIR") or os.path.join(REPO_ROOT, "MagicMirror")
     table = {
         "VAR_DIR": var,
-        "DB_PATH": os.environ.get("MIRROR_DB") or os.path.join(var, "smartmirror.db"),
+        "DB_PATH": os.environ.get("MIRROR_DB") or os.path.join(data, "smartmirror.db"),
 
         # camera
         "DATASET_DIR": os.environ.get("MIRROR_DATASET_DIR") or os.path.join(var, "dataset"),
         "ENCODINGS_PATH": os.environ.get("MIRROR_ENCODINGS") or os.path.join(var, "encoded_faces.pickle"),
 
-        # modules (store assets live on disk; the DB only references them)
-        "MODULE_ASSETS_DIR": os.environ.get("MIRROR_MODULE_ASSETS") or os.path.join(var, "module-assets"),
+        # modules (store assets live on disk; the DB only references them).
+        # Committed and versioned alongside smartmirror.db — see CLAUDE.md.
+        "MODULE_ASSETS_DIR": os.environ.get("MIRROR_MODULE_ASSETS") or os.path.join(data, "screenshots"),
 
         # mic — test recordings, overwritten each time (no history kept)
         "MIC_RECORDINGS_DIR": os.environ.get("MIRROR_MIC_RECORDINGS") or os.path.join(var, "mic-recordings"),

@@ -2,11 +2,14 @@
 # One-shot deploy: pull latest master, install deps, rebuild the frontend,
 # and restart everything so changes (frontend + core + backend) take effect.
 #
-# Safe to run repeatedly. Per-Pi state is gitignored (backend/var/ — the
-# SQLite DB, the face dataset, module assets and drafts — plus node_modules,
-# config/pages.js and frontend/dist) so it is never touched. The only tracked
-# runtime file is MagicMirror/config/config.js: it is backed up first and the
-# pull is done with --autostash.
+# Safe to run repeatedly. Most per-Pi state is gitignored (backend/var/ — the
+# face dataset, module drafts, mic recordings — plus node_modules,
+# config/pages.js and frontend/dist) so it is never touched. Two files ARE
+# tracked and can conflict on pull: MagicMirror/config/config.js (backed up
+# first, pull done with --autostash) and backend/data/smartmirror.db — the
+# DB is committed (see CLAUDE.md), so if it changed on this Pi since the
+# last pull (a scene edited, a profile enrolled) `git pull` below can
+# conflict on it; resolve that like any other git conflict before re-running.
 #
 # Usage:  ./deploy.sh           # backend + frontend + MagicMirror (default)
 #         ./deploy.sh --full    # also re-run every setup.sh (deps + units)

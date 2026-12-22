@@ -60,7 +60,7 @@ echo "       mirror-gateway (all enabled)"
 echo "       camera-recognition (disabled — arbitrated by camera-supervisor)"
 echo "       wyoming-satellite (disabled — arbitrated by features.mic.service)"
 echo "       wyoming-openwakeword (enabled — holds no mic handle, stays up)"
-echo "DB:    $BACKEND_DIR/var/smartmirror.db   (sqlite3 CLI for debugging)"
+echo "DB:    $BACKEND_DIR/data/smartmirror.db   (sqlite3 CLI for debugging)"
 echo
 echo "Verify:"
 echo "  curl -s http://127.0.0.1:8000/healthz; echo"

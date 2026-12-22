@@ -10,10 +10,15 @@ The store repo holds one folder per community module:
 
 This script clones (or pulls) that repo, then writes every module into
 `module_catalog` (source `community`) + `module_fields` (from `wizard`) +
-`module_tags` + `module_screenshots` (PNGs copied to var/module-assets/) +
+`module_tags` + `module_screenshots` (PNGs copied to data/screenshots/) +
 `module_images`. The store has no repo URL / maintainer / stars, so those
 come from the upstream MagicMirror catalog (modules.json) — skip that with
 `--no-upstream`; without a repo URL a module cannot be installed.
+
+`backend/data/smartmirror.db` and `data/screenshots/` are committed to
+git (see CLAUDE.md) — running this writes straight into the tracked DB and
+asset files, so commit the result when you're done, same as any other
+change.
 
 Rows already on this Pi keep their source: an `installed` module gets fresh
 metadata but stays installed; `custom` and `ai` rows are never touched (their
@@ -170,19 +175,22 @@ def entry_from_store(name: str, meta: dict, upstream: dict = None) -> dict:
 
 
 def copy_screenshots(name: str, module_dir: str, rel_paths) -> list:
-    """Copy the store's PNGs to var/module-assets/<name>/ and return the
-    asset paths module_screenshots stores (relative to MODULE_ASSETS_DIR)."""
+    """Copy the store's PNGs flat into data/screenshots/ — no per-module
+    subfolder — named `<name>.png`, `<name>-2.png`, … (extension kept from
+    the source file), and return the asset paths module_screenshots stores
+    (relative to MODULE_ASSETS_DIR)."""
     out = []
-    for rel in rel_paths or []:
+    dest_dir = paths.MODULE_ASSETS_DIR
+    os.makedirs(dest_dir, exist_ok=True)
+    for i, rel in enumerate(rel_paths or []):
         src = os.path.normpath(os.path.join(module_dir, rel))
         # stay inside the module folder whatever the JSON says
         if not src.startswith(module_dir + os.sep) or not os.path.isfile(src):
             continue
-        dest_dir = os.path.join(paths.MODULE_ASSETS_DIR, name)
-        os.makedirs(dest_dir, exist_ok=True)
-        fname = os.path.basename(src)
+        ext = os.path.splitext(src)[1] or ".png"
+        fname = f"{name}{ext}" if i == 0 else f"{name}-{i + 1}{ext}"
         shutil.copyfile(src, os.path.join(dest_dir, fname))
-        out.append(f"{name}/{fname}")
+        out.append(fname)
     return out
 
 

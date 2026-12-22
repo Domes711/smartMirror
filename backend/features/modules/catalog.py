@@ -13,9 +13,12 @@ The API still speaks module **names** (`type` on the wire, `clock`,
 `MMM-Mail`), which is what codegen, the app and the install flow use. Catalog
 ids stay inside the DB.
 
-Screenshots stay as files on disk (`var/module-assets/<name>/*.png`); the row
-only holds the path. A binary blob in SQLite would bloat the DB file and
-complicate serving the image over HTTP for no gain.
+Screenshots stay as files on disk — flat in `data/screenshots/`, one file per
+module named `<name>.png` (`<name>-2.png`, … for extra shots), no
+subfolders, committed alongside the DB and served at the `/module-assets/*`
+URL (a separate, unchanged name from the on-disk folder); the row only holds
+the path. A binary blob in SQLite would bloat the DB file and complicate
+serving the image over HTTP for no gain.
 """
 
 import logging
@@ -75,6 +78,14 @@ BUILTIN = [
         {"key": "apiKey", "label": "OWM API key", "required": True},
         {"key": "lat", "label": "Lat", "required": True},
         {"key": "lon", "label": "Lon", "required": True}]},
+    # MQTT-driven system overlays (voice-assistant indicators) — no user
+    # config, same as `alert`. Placed as `overlay` instances in practice,
+    # but that is a per-instance choice made in the scene editor, not
+    # something the catalog row itself carries.
+    {"type": "MMM-Assist-Status", "module": "MMM-Assist-Status",
+     "label": "Asistent – stav", "fields": []},
+    {"type": "MMM-AI-Display", "module": "MMM-AI-Display",
+     "label": "Asistent – odpověď", "fields": []},
 ]
 
 
@@ -271,7 +282,9 @@ def lookup(name: str):
     return catalog_data.get_by_name(name)
 
 
-def asset_dir(name: str) -> str:
-    d = os.path.join(paths.MODULE_ASSETS_DIR, name)
+def asset_dir() -> str:
+    """The flat screenshot directory — one file per module (plus `-2`,
+    `-3`, … for extra shots), named after the module, no subfolders."""
+    d = paths.MODULE_ASSETS_DIR
     os.makedirs(d, exist_ok=True)
     return d

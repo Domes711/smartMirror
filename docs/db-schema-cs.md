@@ -5,8 +5,10 @@
 > pořád jediná migrace. Rozdíly proti dnešnímu stavu jsou vyznačené jako
 > **ZMĚNA**, **NOVÉ** nebo **ODSTRANĚNO**.
 >
-> Soubor: `backend/var/smartmirror.db`, režim **WAL** (čte z něj víc procesů
-> současně).
+> Soubor: `backend/data/smartmirror.db`, režim **WAL** (čte z něj víc procesů
+> současně). Na rozdíl od zbytku `backend/var/` je tenhle soubor (a
+> `data/screenshots/`) **commitovaný do gitu** — viz Persistence sekce
+> v `CLAUDE.md`.
 >
 > **Ve fázi vývoje se `_m001_initial` edituje na místě.** Pi se při změně
 > schématu smaže celé a postaví znovu, takže žádná migrace zachovávající data,
@@ -330,7 +332,7 @@ moduly mohou mít náhledů víc, takže je to vazba 1:N, ne sloupec.
 `INDEX idx_module_images (module_id)`
 
 **Rozdíl proti `module_screenshots`:** tady jsou **vzdálené URL** (upstream,
-nestahujeme je), tam **lokální soubory** pod `var/module-assets/`. Nejde to
+nestahujeme je), tam **lokální soubory** pod `data/screenshots/`. Nejde to
 sloučit — jedno se renderuje z internetu, druhé servíruje gateway z disku.
 
 ---
@@ -366,7 +368,7 @@ v `values_json` přepsala hodnotu.
 |---|---|---|
 | `id` | INTEGER **PK** AUTOINCREMENT | |
 | `module_id` | INTEGER NOT NULL → `module_catalog(id)` CASCADE | **ZMĚNA** (dřív `module_type` TEXT) |
-| `asset_path` | TEXT NOT NULL | cesta k souboru pod `var/module-assets/<module_name>/*.png`. **Binárka zůstává souborem**, v DB je jen odkaz |
+| `asset_path` | TEXT NOT NULL | název souboru ploché `data/screenshots/` (`<module_name>.png`, `<module_name>-2.png`, …, žádné podsložky). **Binárka zůstává souborem**, v DB je jen odkaz |
 | `caption` | TEXT, default `''` | titulek |
 | `sort` | INTEGER, default `0` | pořadí |
 
@@ -633,10 +635,10 @@ Binární data zůstávají soubory:
 
 | soubor | co to je |
 |---|---|
-| `var/encoded_faces.pickle` | natrénovaný model tváří |
-| `var/dataset/<profil>/*.jpg` | trénovací fotky (v DB jen cesty) |
-| `var/module-assets/<module_name>/*.png` | screenshoty do obchodu (v DB jen cesty) |
-| `var/module-drafts/` | rozpracované moduly z AI builderu |
+| `var/encoded_faces.pickle` | natrénovaný model tváří (gitignored) |
+| `var/dataset/<profil>/*.jpg` | trénovací fotky (v DB jen cesty, gitignored) |
+| `data/screenshots/<module_name>.png` | screenshoty do obchodu, plochá složka bez podsložek (v DB jen cesty, **commitované**) |
+| `var/module-drafts/` | rozpracované moduly z AI builderu (gitignored) |
 
 ---
 
@@ -801,5 +803,7 @@ upsert). Dnešní testy featur zůstávají tam, kde jsou.
 featury dotknou.
 
 Na Pi se to nasadí smazáním DB (`nuke-pi.sh` nebo ručně
-`rm backend/var/smartmirror.db*`) a `./setup.sh` — katalog se vrátí seedem,
-scény se naklikají znovu.
+`rm backend/data/smartmirror.db*`) a `./setup.sh` — katalog se vrátí seedem,
+scény se naklikají znovu. Protože je `smartmirror.db` commitovaná, smazání
+zahodí i necommitnuté změny — nejdřív commitnout nebo stashnout, pokud v nich
+něco je.
