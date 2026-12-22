@@ -6,7 +6,12 @@
  * socket.io so the browser can project modules and render the Face ID indicator.
  *
  * MQTT subscriptions:
- *   smartmirror/radar/presence       "present" | "absent"
+ *   smartmirror/global/presence      "present" | "absent" — published by
+ *                                    features/presence/ once BOTH radar and
+ *                                    distance agree someone's there, not
+ *                                    either sensor directly (a lone radar or
+ *                                    distance ghost reading used to be able
+ *                                    to wake the mirror on its own)
  *   smartmirror/camera/recognition   {"user":"Domes"} | {"user":null}
  *   smartmirror/control/reset        any
  *   smartmirror/control/wake         any  → leave sleep and project the live layout
@@ -34,7 +39,7 @@ const DEFAULT_MQTT_BROKER = "mqtt://127.0.0.1:1883";
 // further preview/exit arrives within this window.
 const PREVIEW_TTL_MS = 90 * 1000;
 
-const TOPIC_PRESENCE = "smartmirror/radar/presence";
+const TOPIC_PRESENCE = "smartmirror/global/presence";
 const TOPIC_RECOGNITION = "smartmirror/camera/recognition";
 const TOPIC_CONTROL = "smartmirror/control/reset";
 const TOPIC_WAKE = "smartmirror/control/wake";

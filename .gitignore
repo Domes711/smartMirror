@@ -32,10 +32,17 @@ MagicMirror/config/basepath.js
 # Node
 node_modules/
 frontend/dist/
+dev/frontend/dist/
 
 # Self-signed TLS cert for the frontend's HTTPS listener (getUserMedia needs
 # a secure context) — generated per-Pi by frontend/setup.sh, never committed.
 frontend/var/
+
+# Local dev runner (dev/run.sh) — its own venv, SQLite DB/dataset, and logs,
+# separate from the Pi's backend/var/.
+dev/.venv/
+dev/var/
+dev/logs/
 
 # MagicMirror module artefacts
 MagicMirror/modules/MMM-Brno-Transit/cache/

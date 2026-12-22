@@ -193,6 +193,7 @@ def main() -> int:
     active = True
     client.subscribe(constants.CONTROL, on_control)
     distance_mqtt.serve_config()
+    distance_mqtt.publish_config()
 
     client.publish(constants.STATUS, {"active": active, "available": True},
                     retain=True)
@@ -236,11 +237,11 @@ def main() -> int:
                 }, qos=0)
 
             if event == "PRESENT":
-                log.info("PRESENT — publishing to %s", constants.GLOBAL_PRESENCE)
-                client.publish(constants.GLOBAL_PRESENCE, "present")
+                log.info("PRESENT — publishing to %s", constants.PRESENCE)
+                client.publish(constants.PRESENCE, "present")
             elif event == "ABSENT":
-                log.info("ABSENT — publishing to %s", constants.GLOBAL_PRESENCE)
-                client.publish(constants.GLOBAL_PRESENCE, "absent")
+                log.info("ABSENT — publishing to %s", constants.PRESENCE)
+                client.publish(constants.PRESENCE, "absent")
     except KeyboardInterrupt:
         log.info("daemon stopped")
         return 0

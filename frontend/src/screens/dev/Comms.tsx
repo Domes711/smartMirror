@@ -25,10 +25,14 @@ export default function Comms() {
     if (profiles.length > 0 && !name) dispatch(devActions.setCommsName(profiles[0].name));
   }, [dispatch, name, profiles]);
 
-  // User mode presets: radar, mirror control, and face recognition
-  const userModePresets: { label: string; topic: string; payload: string; dot: string }[] = [
-    { label: en ? "Motion detected by radar" : "Pohyb detekován radarem", topic: TOPICS.radarPresence, payload: "present", dot: "#3bd17a" },
-    { label: en ? "Absence" : "Nepřítomnost", topic: TOPICS.radarPresence, payload: "absent", dot: "#8C8C81" },
+  // User mode presets: radar, mirror control, and face recognition.
+  // "Motion detected" publishes BOTH sensors' own presence topics, not just
+  // radar's — the mirror only wakes once features/presence/ sees radar AND
+  // distance agree (see combiner.py); a radar-only event used to be enough
+  // on its own, but no longer is.
+  const userModePresets: { label: string; topic: string; payload: string; extra?: { topic: string; payload: string }; dot: string }[] = [
+    { label: en ? "Motion detected (radar + distance)" : "Pohyb detekován (radar + vzdálenost)", topic: TOPICS.radarPresence, payload: "present", extra: { topic: TOPICS.distancePresence, payload: "present" }, dot: "#3bd17a" },
+    { label: en ? "Absence" : "Nepřítomnost", topic: TOPICS.radarPresence, payload: "absent", extra: { topic: TOPICS.distancePresence, payload: "absent" }, dot: "#8C8C81" },
     { label: en ? "Reset / sleep" : "Reset / uspání", topic: TOPICS.controlReset, payload: "1", dot: "#E5482F" },
     { label: en ? "Wake mirror" : "Probudit zrcadlo", topic: TOPICS.wake, payload: "1", dot: "#E5482F" },
     { label: (en ? "Face recognised: " : "Obličej rozpoznán: ") + name, topic: TOPICS.cameraRecognition, payload: JSON.stringify({ user: name }), dot: "#4aa8ff" },
@@ -36,7 +40,7 @@ export default function Comms() {
   ];
 
   // Monitor mode presets: ONLY monitor control (power, brightness)
-  const monitorModePresets: { label: string; topic: string; payload: string; dot: string }[] = [
+  const monitorModePresets: { label: string; topic: string; payload: string; extra?: { topic: string; payload: string }; dot: string }[] = [
     { label: en ? "💡 Power ON" : "💡 Zapnout", topic: "smartmirror/display/control/power", payload: "on", dot: "#3bd17a" },
     { label: en ? "⏾ Standby" : "⏾ Standby", topic: "smartmirror/display/control/power", payload: "standby", dot: "#8C8C81" },
     { label: en ? "Brightness: 100%" : "Jas: 100%", topic: "smartmirror/display/control/brightness", payload: "100", dot: "#3bd17a" },
@@ -145,7 +149,15 @@ export default function Comms() {
         )}
 
         {presets.map((p, i) => (
-          <button key={i} onClick={() => dispatch(fx.sendMqtt(p.topic, p.payload))} className="mc-lift" style={{ width: "100%", textAlign: "left", display: "flex", alignItems: "center", gap: 11, border: `1px solid ${C.line}`, borderRadius: 12, background: C.p2, padding: "13px 14px", cursor: "pointer", marginBottom: 8 }}>
+          <button
+            key={i}
+            onClick={() => {
+              dispatch(fx.sendMqtt(p.topic, p.payload));
+              if (p.extra) dispatch(fx.sendMqtt(p.extra.topic, p.extra.payload));
+            }}
+            className="mc-lift"
+            style={{ width: "100%", textAlign: "left", display: "flex", alignItems: "center", gap: 11, border: `1px solid ${C.line}`, borderRadius: 12, background: C.p2, padding: "13px 14px", cursor: "pointer", marginBottom: 8 }}
+          >
             <span style={{ width: 8, height: 8, borderRadius: "50%", background: p.dot, flex: "0 0 auto" }} />
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: "block", fontSize: 13.5 }}>{p.label}</span>

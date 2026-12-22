@@ -36,6 +36,28 @@ React **`frontend/`**, and the vendored **`MagicMirror/`** fork.
 - `setup.sh` — **master installer**: `git clone` → `./setup.sh` runs
   `backend/setup.sh` (which chains every feature), then MagicMirror and the
   frontend.
+- `dev/` — **local-machine dev tooling only**, never deployed. `dev/run.sh`
+  starts backend (the hardware-free features: `scenes`/`modules`/
+  `ai_modules`/`mic` + the gateway) + the **real** camera feature
+  (`MIRROR_CAMERA_SOURCE=webcam` swaps a plain USB/laptop webcam in for
+  Picamera2 — `backend/features/camera/webcam_source.py` — so the actual
+  face_recognition/mediapipe pipeline runs against real frames; gesture
+  detection alone silently no-ops where the installed mediapipe build has
+  no legacy `.solutions` API) + MagicMirror (server-only, no Electron) +
+  the frontend dev server + the hardware simulator, all on your own machine
+  against a local mosquitto and a separate `dev/var/` SQLite DB — no Pi
+  needed. `radar`/`distance`/`display` are deliberately not started as real
+  daemons (real hardware) — `dev/frontend/` is a standalone one-page React
+  app (same visual language as `frontend/`, its own tiny project) with a
+  box per device, each running its daemon's actual decision logic in the
+  browser: radar/distance from a clicked map position (fed through the same
+  axis-correction/smoothing/presence-tracker logic the Python daemon has),
+  display from brightness/contrast/RGB sliders driving a colored "screen"
+  panel that goes black on standby and reacts to `smartmirror/global/
+  presence` with the same delayed-standby timer the real daemon has — all
+  three serve their real CONTROL/RPC topics. A live log of everything on
+  `smartmirror/#` sits
+  alongside. See `dev/README.md`.
 - **`backend/`** — all server-side code, **pure Python**, split into
   self-contained **feature folders**. Each feature owns its code, its MQTT
   topics, its systemd unit and its own `setup.sh`. **Full detail (ports,
@@ -84,8 +106,16 @@ React **`frontend/`**, and the vendored **`MagicMirror/`** fork.
     the constants/service split** — `mqtt.py` still holds the topic
     constants directly (the role `constants.py` has elsewhere), and
     `daemon.py` carries both the parser/tracker logic and the entrypoint in
-    one file. Publishes presence + live `targets` over MQTT; calibration
-    lives in SQLite (`config.py`).
+    one file. Publishes its own presence (`smartmirror/radar/presence`) +
+    live `targets` over MQTT; calibration lives in SQLite (`config.py`).
+  - `backend/features/presence/` — combines radar + distance into the one
+    real `smartmirror/global/presence` everything else (camera, display,
+    the core) subscribes to (unit `presence`). No hardware, no DB, no HTTP:
+    `combiner.py` is pure AND logic (unit-tested with no broker — mirrors
+    `radar/daemon.py`'s PresenceTracker split), `daemon.py` is two
+    subscriptions in, one retained publish out. `present` only once both
+    sensors last said so; `absent` the moment either one does, or hasn't
+    reported in yet (fail-safe).
   - `backend/features/scenes/` — scene/layout store + `pages.js` /
     `modules.js` codegen (unit `scenes`). **MQTT-only: no HTTP, no port** —
     so its shape is deliberately `mqtt.py` (topics) + `rpc.py` (RPC dispatch
@@ -321,7 +351,14 @@ display power.
 > detection itself (no separate recognition process to arbitrate with any
 > more), driven by the cross-feature `smartmirror/global/presence` topic.
 > Topics: `smartmirror/global/presence` (`present`/`absent` — published by
-> `features/distance` today, any future presence source later),
+> **`backend/features/presence/`**, not by radar or distance directly: that
+> feature subscribes to each sensor's own verdict
+> (`smartmirror/radar/presence`, `smartmirror/distance/presence`) and only
+> publishes `present` once **both** currently say so — `absent` the moment
+> either one does, or hasn't reported in yet (fail-safe; see
+> `features/presence/combiner.py`). A single sensor used to drive
+> camera/display/core directly, which let a radar-only or distance-only
+> ghost reading wake the mirror on its own.
 > `smartmirror/radar/targets` (live positions, radar's own, dev-console-only),
 > `smartmirror/camera/recognition` (`{user}`), `smartmirror/camera/gesture`
 > (`{fingers}`), `smartmirror/control/reset`,
@@ -333,23 +370,31 @@ display power.
 
 Data flow:
 
-1. **`backend/features/distance/daemon.py`** (unit `distance`) reads the
-   HC-SR04 ultrasonic sensor, tracks presence (debounced entry, N
-   consecutive out-of-range readings to exit), and publishes `present`/
-   `absent` on `smartmirror/global/presence`.
-2. **`backend/features/camera/supervisor.py`** (unit `camera-supervisor`) is
-   subscribed to that presence topic (`mode_controller.CameraModeController`
-   holds the decision logic). On `present` it switches to `face` mode for up
-   to 5s, matching frames against `var/encoded_faces.pickle` and publishing
-   `{"user": "<name>"}` on a match (then returning to idle — detection off
-   until the next presence event); no match within the window moves to
-   `gesture` (finger-count detection, `smartmirror/camera/gesture`, no
-   internal timeout) until `absent` returns everything to idle.
-3. **`MagicMirror/js/profile.js`** (`ProfileManager`, core) subscribes to the
+1. **`backend/features/radar/daemon.py`** (unit `radar`) and
+   **`backend/features/distance/daemon.py`** (unit `distance`) each track
+   their own sensor's presence independently (radar: in-zone target
+   tracking with entry debounce; distance: HC-SR04 range reading, N
+   consecutive out-of-range readings to exit) and publish their own verdict
+   — `smartmirror/radar/presence` and `smartmirror/distance/presence`
+   respectively. Neither one is "the" presence signal on its own.
+2. **`backend/features/presence/daemon.py`** (unit `presence`) subscribes to
+   both and publishes the real `smartmirror/global/presence` only once both
+   currently say `present` (`features/presence/combiner.py` — pure,
+   unit-tested AND logic, fail-safe to `absent`).
+3. **`backend/features/camera/supervisor.py`** (unit `camera-supervisor`) is
+   subscribed to that combined presence topic (`mode_controller.
+   CameraModeController` holds the decision logic). On `present` it switches
+   to `face` mode for up to 5s, matching frames against
+   `var/encoded_faces.pickle` and publishing `{"user": "<name>"}` on a match
+   (then returning to idle — detection off until the next presence event);
+   no match within the window moves to `gesture` (finger-count detection,
+   `smartmirror/camera/gesture`, no internal timeout) until `absent` returns
+   everything to idle.
+4. **`MagicMirror/js/profile.js`** (`ProfileManager`, core) subscribes to the
    MQTT topics above, runs the state machine
    (`asleep` / `scanning` / `user` / `dimming`), resolves the active layout from
    `config/pages.js`, and emits `PROFILE_STATE` over socket.io.
-4. **`MagicMirror/js/main.js`** receives `PROFILE_STATE`, renders the Face ID
+5. **`MagicMirror/js/main.js`** receives `PROFILE_STATE`, renders the Face ID
    indicator at `top_center`, and `projectLayout` **moves every id-bearing
    module** into the region from the layout for `(currentUser, current cron
    window)`.
@@ -465,7 +510,7 @@ Remaining one-time steps it prints: enable UART (`raspi-config`) and
 `cleanup-pi.sh`/etc. echo/comment was in Czech until this was deliberately
 changed; write new output in English too.
 
-Services: `radar`, `distance`, `display`, `scenes`, `modules`, `mic`,
+Services: `radar`, `distance`, `presence`, `display`, `scenes`, `modules`, `mic`,
 `camera-supervisor`, `mirror-gateway`, `mirror-control` (all enabled);
 `wyoming-satellite` (installed but **disabled** —
 `features.mic.service` starts/stops it to free the USB mic for a test

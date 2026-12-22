@@ -18,6 +18,12 @@ export const TOPICS = {
   distanceReading: "smartmirror/distance/reading", // JSON: { cm, available, near } — only while a stream lease is held
   distanceStatus: "smartmirror/distance/status", // JSON: { active, available } (retained)
   distanceControl: "smartmirror/distance/control", // app → daemon ({"active": bool} sampling, {"cmd":"stream","active": bool} live readings)
+  distancePresence: "smartmirror/distance/presence", // "present" | "absent" — this sensor's own verdict
+  // presence (features/presence/ → bus): the real driver of camera/display/
+  // core wake-up — "present" only once radar AND distance both agree, see
+  // features/presence/combiner.py. Neither radarPresence nor
+  // distancePresence alone wakes the mirror any more.
+  globalPresence: "smartmirror/global/presence",
   // camera (face/gesture daemons → bus)
   cameraRecognition: "smartmirror/camera/recognition", // JSON: { user: string|null }
   cameraGesture: "smartmirror/camera/gesture",

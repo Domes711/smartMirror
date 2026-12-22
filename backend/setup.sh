@@ -28,15 +28,18 @@ pip_install paho-mqtt
 
 # Migration order follows the design doc: radar/display first (already
 # MQTT-only, lowest risk), then scenes/modules/ai_modules/mic, camera last
-# (HW arbitration).
-run "1/8  radar"      "$BACKEND_DIR/features/radar/setup.sh"
-run "2/8  distance"   "$BACKEND_DIR/features/distance/setup.sh"
-run "3/8  display"    "$BACKEND_DIR/features/display/setup.sh"
-run "4/8  scenes"     "$BACKEND_DIR/features/scenes/setup.sh"
-run "5/8  modules"    "$BACKEND_DIR/features/modules/setup.sh"
-run "6/8  ai_modules" "$BACKEND_DIR/features/ai_modules/setup.sh"
-run "7/8  mic"        "$BACKEND_DIR/features/mic/setup.sh"
-run "8/8  camera"     "$BACKEND_DIR/features/camera/setup.sh"
+# (HW arbitration). presence runs after radar/distance (it only combines
+# their output) and before anything that consumes smartmirror/global/presence
+# (camera, display).
+run "1/9  radar"      "$BACKEND_DIR/features/radar/setup.sh"
+run "2/9  distance"   "$BACKEND_DIR/features/distance/setup.sh"
+run "3/9  presence"   "$BACKEND_DIR/features/presence/setup.sh"
+run "4/9  display"    "$BACKEND_DIR/features/display/setup.sh"
+run "5/9  scenes"     "$BACKEND_DIR/features/scenes/setup.sh"
+run "6/9  modules"    "$BACKEND_DIR/features/modules/setup.sh"
+run "7/9  ai_modules" "$BACKEND_DIR/features/ai_modules/setup.sh"
+run "8/9  mic"        "$BACKEND_DIR/features/mic/setup.sh"
+run "9/9  camera"     "$BACKEND_DIR/features/camera/setup.sh"
 
 echo
 echo "── gateway (edge on :8000) ──"
@@ -52,7 +55,7 @@ else
   echo "  ✓ Backend done."
 fi
 echo "════════════════════════════════════════════"
-echo "Units: radar distance display scenes modules ai-modules mic camera-supervisor"
+echo "Units: radar distance presence display scenes modules ai-modules mic camera-supervisor"
 echo "       mirror-gateway (all enabled)"
 echo "       camera-recognition (disabled — arbitrated by camera-supervisor)"
 echo "       wyoming-satellite (disabled — arbitrated by features.mic.service)"

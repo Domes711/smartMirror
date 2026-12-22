@@ -15,6 +15,12 @@ BASE = "smartmirror/distance"
 # published regardless, so the mirror never depends on this topic.
 READING = f"{BASE}/reading"
 STATUS = f"{BASE}/status"     # out: {active, available} (retained)
+CONFIG = f"{BASE}/config"     # out: current calibration (retained) — pushed
+                               # on startup and after every RPC_CONFIG_SET,
+                               # same pattern as radar's CONFIG, so a
+                               # listener (e.g. the dev hardware simulator)
+                               # doesn't have to round-trip an RPC call just
+                               # to learn warn_cm/max_range_cm.
 # in: {"active": bool} enable/disable sampling, or
 #     {"cmd": "stream", "active": bool} open/renew/close the READING stream
 CONTROL = f"{BASE}/control"
@@ -24,13 +30,14 @@ CONTROL = f"{BASE}/control"
 # (app killed, phone lost Wi-Fi). The app renews every 2s.
 STREAM_TIMEOUT_S = 6
 
-# Cross-feature presence signal — not distance's own topic. Any presence
-# source publishes here ("present"/"absent", plain string like radar's old
-# PRESENCE); any feature that cares whether someone is in the room (display
-# today, more later) subscribes here instead of to one sensor's topic. Owned
-# by no single feature; each publisher/subscriber keeps its own copy of the
-# string, same as PROFILE_CHANGED in features/display/constants.py.
-GLOBAL_PRESENCE = "smartmirror/global/presence"
+# This sensor's own presence verdict ("present"/"absent") — symmetric with
+# radar's smartmirror/radar/presence. Neither is "the" presence signal on
+# its own any more: features/presence/ subscribes to both and only
+# publishes the real smartmirror/global/presence once BOTH sensors agree
+# someone is there (see docs/superpowers/specs for the design rationale —
+# a single sensor used to drive camera/display/core directly, which let a
+# radar-only or distance-only ghost reading wake the mirror).
+PRESENCE = f"{BASE}/presence"
 
 # RPC: calibration config, same shape as radar/mic's config.get/config.set.
 RPC = f"{BASE}/rpc"

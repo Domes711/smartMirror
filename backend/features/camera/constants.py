@@ -4,13 +4,12 @@ RECOGNITION = "smartmirror/camera/recognition"   # out: {"user": name|null}
 GESTURE = "smartmirror/camera/gesture"           # out: {"fingers": n}
 RESET = "smartmirror/control/reset"              # in:  clear recognition state
 
-# in: cross-feature presence signal ("present"/"absent"), owned by no single
-# feature — published by features/distance today, any future presence
-# source later. Mirrors the same string in features/distance/constants.py
-# and features/display/constants.py (GLOBAL_PRESENCE) — see those for the
-# full rationale. Drives idle/face/gesture directly inside this process now
-# (previously a separate camera-recognition daemon subscribed to the
-# radar-specific smartmirror/radar/presence instead).
+# in: cross-feature presence signal ("present"/"absent"), published by
+# features/presence/ once BOTH radar and distance agree someone's there
+# (see features/presence/daemon.py) — not either sensor directly. Drives
+# idle/face/gesture inside this process (previously a separate
+# camera-recognition daemon subscribed to the radar-specific
+# smartmirror/radar/presence instead).
 PRESENCE = "smartmirror/global/presence"
 
 MODE = "smartmirror/camera/mode"                 # out: current mode (retained)

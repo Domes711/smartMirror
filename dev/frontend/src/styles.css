@@ -1,0 +1,51 @@
+/* Same token map as frontend/src/styles/tokens.css ("Aeonik Fono") — kept in
+ * sync by hand since this is a separate, standalone dev app. */
+:root {
+  --paper: #e9e8dd;
+  --paper-2: #efeee4;
+  --paper-3: #e2e1d5;
+  --ink: #1a1a17;
+  --ink-2: #3a3a34;
+  --mute: #8c8c81;
+  --line: #cfcec2;
+  --signal: #e5482f;
+  --butter: #ffc34d;
+  --butter-soft: #ffe6b3;
+  --butter-line: #f0ad33;
+  --butter-ink: #6b6212;
+  --green: #3b8a4f;
+
+  --mono: "Space Mono", monospace;
+  --grotesk: "Space Grotesk", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--grotesk);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 999px;
+}

@@ -67,6 +67,13 @@ HAND_CONFIDENCE = 0.6
 JPEG_QUALITY = 75
 CAMERA_OPEN_RETRIES = 10  # survive a transient busy-device open
 
+# Local dev: swap Picamera2 for a plain USB/laptop webcam — set by
+# dev/run.sh on a machine with no Pi camera. "picamera2" (the default) is
+# what every Pi deploy actually runs; unset or any other value than
+# "webcam" keeps that path.
+CAMERA_SOURCE = os.environ.get("MIRROR_CAMERA_SOURCE", "picamera2")
+WEBCAM_INDEX = int(os.environ.get("MIRROR_WEBCAM_INDEX", "0"))
+
 VALID_RESOLUTIONS = [(640, 480), (1280, 720), (1920, 1080), (2592, 1944)]
 
 # Picamera2 image controls this feature exposes over MQTT, with their
@@ -112,8 +119,15 @@ def _camera_config() -> dict:
     """Camera settings from `camera_config`, falling back to the constants
     above if the DB is unreachable — the supervisor must still start and
     serve a stream on a broken DB."""
+    # 180 is right for the Pi, where the camera is physically mounted
+    # upside down (see CLAUDE.md "Target hardware") — a laptop/USB webcam
+    # used for local dev (webcam_source.py) isn't, so default to no
+    # rotation there instead. The DB's own `rotation` row (seeded 180 for
+    # the Pi) still wins if one is actually set — this is only the
+    # fallback when the DB has nothing to say.
+    default_rotation = 0 if CAMERA_SOURCE == "webcam" else 180
     out = {"width": DEFAULT_WIDTH, "height": DEFAULT_HEIGHT,
-           "tolerance": DEFAULT_TOLERANCE, "rotation": 180,
+           "tolerance": DEFAULT_TOLERANCE, "rotation": default_rotation,
            "target_fps": DEFAULT_TARGET_FPS,
            "controls": dict(CAMERA_CONTROL_DEFAULTS)}
     try:
@@ -127,7 +141,7 @@ def _camera_config() -> dict:
             out["height"] = int(cfg["resolution_height"])
         if cfg.get("recognition_tolerance") is not None:
             out["tolerance"] = float(cfg["recognition_tolerance"])
-        if cfg.get("rotation") is not None:
+        if CAMERA_SOURCE != "webcam" and cfg.get("rotation") is not None:
             out["rotation"] = int(cfg["rotation"])
         if cfg.get("framerate"):
             out["target_fps"] = int(cfg["framerate"])
@@ -463,11 +477,32 @@ class Supervisor:
 
     # ---- camera + capture lifecycle ----------------------------------- #
     def _ensure_camera(self) -> None:
-        """Open the single persistent Picamera2 instance, or resume it."""
+        """Open the single persistent camera instance, or resume it.
+
+        MIRROR_CAMERA_SOURCE=webcam swaps in a plain USB/laptop webcam
+        (webcam_source.WebcamSource) for local dev on a machine with no Pi
+        camera — see dev/run.sh. Everything past this method (capture loop,
+        face/gesture overlays, JPEG encode) is unchanged either way; it only
+        ever calls capture_array()/start()/stop()/close()/set_controls(),
+        which both classes implement.
+        """
         if self.picam is not None:
             if not self.camera_open:
                 self.picam.start()
                 self.camera_open = True
+            return
+        if CAMERA_SOURCE == "webcam":
+            from .webcam_source import WebcamSource
+            self.picam = WebcamSource(WEBCAM_INDEX, self.width, self.height)
+            self.camera_open = True
+            # No libcamera controls to apply to a plain webcam — skip
+            # _apply_controls() rather than let it try and warn on every
+            # open (_build_picamera_controls() assumes a Picamera2-style
+            # sensor; an empty `camera_controls` from WebcamSource makes it
+            # think everything is advertised and attempt the AWB-mode enum
+            # import, which fails harmlessly but noisily without libcamera).
+            log.info("webcam open (index %d, %dx%d)",
+                     WEBCAM_INDEX, self.width, self.height)
             return
         from picamera2 import Picamera2
         last_exc = None
@@ -604,9 +639,22 @@ class Supervisor:
 
     # ---- overlays (lazy, cached across switches) ---------------------- #
     def _draw_gesture(self, frame, frame_idx) -> None:
+        if self._hands is False:
+            return  # mp.solutions unavailable on this platform — see below
         if self._hands is None:
             import mediapipe as mp
             from .gestures import count_fingers
+            # Some mediapipe builds (notably the macOS-arm64 PyPI wheel used
+            # for local dev with a webcam — see webcam_source.py) ship
+            # without the legacy `mp.solutions` API this overlay is built
+            # on; every Pi install (requirements.txt's mediapipe>=0.10.0 on
+            # Linux) has it. Degrade to "no gesture overlay" rather than
+            # taking the whole capture loop down over a platform gap.
+            if not hasattr(mp, "solutions"):
+                log.warning("mediapipe has no .solutions API on this "
+                           "platform — gesture detection disabled")
+                self._hands = False
+                return
             self._mp = mp
             self._count_fingers = count_fingers
             self._hands = mp.solutions.hands.Hands(

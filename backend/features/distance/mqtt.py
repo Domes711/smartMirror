@@ -25,11 +25,21 @@ def client() -> MqttClient:
     return _client
 
 
+def publish_config() -> None:
+    """Push the current calibration retained on CONFIG — called once at
+    startup and after every RPC_CONFIG_SET, so a listener (the dev hardware
+    simulator, in particular) can learn warn_cm/max_range_cm by subscribing
+    instead of round-tripping an RPC call."""
+    client().publish(constants.CONFIG, distance_config.load(), retain=True)
+
+
 def serve_config() -> None:
     def op_config_set(req):
         values = {k: v for k, v in req.items() if not k.startswith("_")}
         distance_config.save(values)
-        return distance_config.load()
+        cfg = distance_config.load()
+        publish_config()
+        return cfg
 
     c = client()
     c.serve(constants.RPC_CONFIG_GET, lambda _req: distance_config.load())

@@ -63,11 +63,11 @@ OFF_DELAY = f"{BASE}/control/off_delay"       # "30".."300" (seconds)
 # this; display re-applies that person's monitor_config overrides.
 PROFILE_CHANGED = "smartmirror/control/profile_changed"
 
-# in: cross-feature presence signal ("present"/"absent"), owned by no single
-# feature — published today by features/distance, by any future presence
-# source later. display is just one subscriber: it wakes the monitor on
-# "present" and puts it to standby on "absent", same string this constant
-# mirrors in features/distance/constants.py (GLOBAL_PRESENCE).
+# in: cross-feature presence signal ("present"/"absent"), published by
+# features/presence/ once BOTH radar and distance agree someone's there
+# (see features/presence/daemon.py) — not either sensor directly. display
+# is just one subscriber: it wakes the monitor on "present" and puts it to
+# standby on "absent".
 GLOBAL_PRESENCE = "smartmirror/global/presence"
 
 SERVICE_NAME = "display"
