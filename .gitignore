@@ -9,13 +9,14 @@ venv/
 
 # Per-Pi backend runtime state — the face dataset + encodings, mic
 # recordings, module-install working state. Backed up by cleanup-pi.sh,
-# never committed. The SQLite DB (backend/data/smartmirror.db) and the
-# module store screenshots (backend/data/screenshots/) now live under
-# backend/data/ instead and ARE committed — see CLAUDE.md.
+# never committed. The module store screenshots (backend/data/screenshots/)
+# live under backend/data/ instead and ARE committed — see CLAUDE.md.
 backend/var/
 
-# SQLite WAL side-files — recreated from the committed .db on next open,
-# never meaningful to commit themselves.
+# The SQLite DB — per-Pi state, not committed, even though it physically
+# lives under backend/data/ alongside the (committed) module store
+# screenshots. Includes its WAL side-files.
+backend/data/smartmirror.db
 backend/data/smartmirror.db-shm
 backend/data/smartmirror.db-wal
 

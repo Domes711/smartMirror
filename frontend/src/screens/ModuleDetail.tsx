@@ -4,6 +4,7 @@ import { MiniThumb } from "@/components/MiniThumb";
 import { BackButton, Spinner } from "@/components/shell";
 import { tokens as C } from "@/components/ui";
 import { modulesActions } from "@/features/modules/modulesSlice";
+import { useGetStoreCatalogQuery } from "@/app/api/modulesApi";
 import * as fx from "@/app/thunks";
 import * as ai from "@/app/ai";
 
@@ -13,10 +14,11 @@ export default function ModuleDetail() {
   const detail = useAppSelector((s) => s.modules.detailMod);
   const installed = useAppSelector((s) => s.modules.installed);
   const task = useAppSelector((s) => s.ui);
+  const { data: storeCatalog } = useGetStoreCatalogQuery();
   if (!detail) return null;
 
-  const isInstalled = detail.installed ?? installed.includes(detail.n);
   const installing = task.taskKind === "install" && task.taskTarget === detail.n;
+  const isInstalled = !installing && (storeCatalog ? installed.includes(detail.n) : !!detail.installed);
   const canInstall = !isInstalled && !installing;
   const showHint = isInstalled && !detail.own;
 

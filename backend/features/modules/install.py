@@ -131,8 +131,13 @@ def install(mtype: str) -> dict:
 # uninstall
 # --------------------------------------------------------------------------- #
 def uninstall(mtype: str) -> dict:
-    """Remove the module dir, its catalog row, and every scene instance of it,
-    then regenerate the config and restart the mirror."""
+    """Remove the module dir and every scene instance of it, regenerate the
+    config, then restart the mirror in the background.
+
+    A module that came from the community store (`source == "installed"`)
+    keeps its catalog row, flipped back to `community` so it is installable
+    again. Anything else (custom/ai, or a side-loaded module with no
+    community row to fall back to) has its catalog row removed outright."""
     if not MODULE_NAME_RE.match(mtype or ""):
         raise ValueError("neplatné jméno modulu")
 
@@ -145,13 +150,16 @@ def uninstall(mtype: str) -> dict:
     # FK cascade removes the layout rows referencing these instances, so
     # there is no manual sweep of defaults/windows any more.
     removed = scene_store.remove_instances_of_type(mtype)
-    catalog.remove(mtype)
+    row = catalog.lookup(mtype)
+    if row and row["source"] == "installed":
+        catalog.mark_uninstalled(mtype)
+    else:
+        catalog.remove(mtype)
 
     codegen.generate(scene_store.load(), catalog.by_type())
-    res = systemctl.pm2_restart()
-    return {"ok": res.get("ok", False), "removed": mtype,
-            "instances_removed": sorted(removed),
-            "output": res.get("output", "")}
+    threading.Thread(target=systemctl.pm2_restart, daemon=True).start()
+    return {"ok": True, "removed": mtype,
+            "instances_removed": sorted(removed)}
 
 
 # --------------------------------------------------------------------------- #

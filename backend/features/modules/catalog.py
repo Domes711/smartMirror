@@ -150,6 +150,10 @@ def remove(name: str) -> None:
     catalog_data.delete_by_name(name)
 
 
+def mark_uninstalled(name: str) -> None:
+    catalog_data.mark_uninstalled(name)
+
+
 def seed_builtins() -> None:
     """Idempotently (re)write the in-repo module rows. Safe on every boot —
     editing BUILTIN above is how these change, so the DB follows the code.

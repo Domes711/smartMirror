@@ -425,8 +425,11 @@ export const startInstall =
         clearInterval(taskInt);
         sub.unsubscribe();
         dispatch(uiActions.taskProgress(100));
-        // the module is on disk now: refresh own/installed + its browse-list flag
-        if (st.ok !== false) dispatch(modulesApi.util.invalidateTags(["StoreCatalog"]));
+        if (st.ok !== false) {
+          dispatch(modulesApi.util.invalidateTags(["StoreCatalog"]));
+          dispatch(modulesApi.endpoints.getStoreCatalog.initiate(undefined, { forceRefetch: true }))
+            .unsubscribe();
+        }
         taskDoneT = setTimeout(() => {
           dispatch(uiActions.taskClear());
           dispatch(toast(st.ok === false ? String(st.error || "error") : Lof(getState()).tInstalled));
@@ -456,7 +459,11 @@ export const confirmUninstall = (): Thunk => (dispatch, getState) => {
   dispatch(modulesActions.closeUninstall());
   dispatch(modulesApi.endpoints.uninstallModule.initiate(name))
     .unwrap()
-    .then(() => dispatch(toast(Lof(getState()).tUninstall)))
+    .then(() => {
+      dispatch(modulesApi.endpoints.getStoreCatalog.initiate(undefined, { forceRefetch: true }))
+        .unsubscribe();
+      dispatch(toast(Lof(getState()).tUninstall));
+    })
     .catch((e) => dispatch(toast(String(e))));
 };
 

@@ -159,6 +159,40 @@ def test_uninstall_rejects_a_bad_name(mods):
         install.uninstall("../../etc")
 
 
+def test_uninstalling_a_community_module_keeps_it_browsable(mods, sandbox):
+    catalog, _p = mods
+    from features.modules import install
+
+    catalog.upsert({"module": "MMM-Weather-Extra", "label": "Počasí Extra"},
+                   "community")
+    catalog.mark_installed("MMM-Weather-Extra", "https://github.com/x/y")
+    d = os.path.join(sandbox.MM_MODULES_DIR, "MMM-Weather-Extra")
+    os.makedirs(d, exist_ok=True)
+
+    install.uninstall("MMM-Weather-Extra")
+
+    row = catalog.lookup("MMM-Weather-Extra")
+    assert row is not None
+    assert row["source"] == "community"
+    assert row["installed_at"] is None
+    assert "MMM-Weather-Extra" not in catalog.by_type()
+    assert not os.path.isdir(d)
+
+
+def test_uninstalling_a_custom_module_removes_its_catalog_row(mods, sandbox):
+    catalog, _p = mods
+    from features.modules import install
+
+    catalog.upsert({"module": "MMM-Side-Loaded", "label": "Side Loaded"},
+                   "custom")
+    d = os.path.join(sandbox.MM_MODULES_DIR, "MMM-Side-Loaded")
+    os.makedirs(d, exist_ok=True)
+
+    install.uninstall("MMM-Side-Loaded")
+
+    assert catalog.lookup("MMM-Side-Loaded") is None
+
+
 def test_readme_prefers_the_local_file(mods, sandbox):
     from features.modules import install
     d = os.path.join(sandbox.MM_MODULES_DIR, "MMM-Local")

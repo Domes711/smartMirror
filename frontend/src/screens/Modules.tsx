@@ -18,7 +18,7 @@ export default function Modules() {
   // modules) pages in from the backend while scrolling — only its total is
   // known right away.
   const all = STORE(en).filter((x) => !m.deletedMods.includes(x.n));
-  const isInstalled = (x: { n: string; installed?: boolean }) => x.installed ?? m.installed.includes(x.n);
+  const isInstalled = (x: { n: string; installed?: boolean }) => m.installed.includes(x.n) || !!x.installed;
   const ownCount = all.filter((x) => x.own).length;
   const installedCount = all.filter(isInstalled).length;
   const { data: storeHead } = useGetStoreCatalogQuery();

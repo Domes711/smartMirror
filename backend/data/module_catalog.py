@@ -163,6 +163,15 @@ def mark_installed(module_name: str, repo_url: str = "") -> int:
         return cur.lastrowid
 
 
+def mark_uninstalled(module_name: str) -> None:
+    """Flip an `installed` row back to `community`, clearing `installed_at`
+    so it shows up again as installable. No-op for any other source."""
+    with db.tx() as conn:
+        conn.execute(
+            "UPDATE module_catalog SET source='community', installed_at=NULL "
+            "WHERE module_name = ? AND source = 'installed'", (module_name,))
+
+
 def delete(module_id: int) -> None:
     """Remove a catalog row. CASCADE takes its fields, images, screenshots,
     tags and every profile's instance of it."""
