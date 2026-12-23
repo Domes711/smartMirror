@@ -31,11 +31,22 @@
 # venv for the backend (dev/.venv/), and `npm install` for MagicMirror,
 # frontend/ and dev/frontend/ if their node_modules/ is missing.
 #
-# State (SQLite DB, face dataset, etc.) is kept under dev/var/, completely
-# separate from the Pi's backend/var/ (gitignored either way).
+# Mirror state (SQLite DB, face dataset, encoded_faces.pickle, etc.) is read
+# and written directly at the SAME paths a Pi uses — backend/data/
+# smartmirror.db and backend/var/ — not a separate dev/ copy. That is a
+# deliberate choice: enrolling a face from this machine's webcam, building a
+# scene, etc. all land in the one real DB (which is committed to git), the
+# same as they would from the Pi. There is no isolation — a profile you
+# enroll here from your own face, or any scene you build while testing, IS
+# real mirror state and will show up in `git status`/`git diff` on
+# backend/data/smartmirror.db like any other change; review before
+# committing. Only things with no Pi equivalent (TLS cert, mosquitto conf,
+# logs, this script's own Python venv) stay under dev/var/.
 #
 # Usage: dev/run.sh [--clean]
-#   --clean   wipe dev/var/ first (fresh DB, re-seeds the module catalog)
+#   --clean   wipe dev/var/ first (fresh mkcert cert/venv/logs — does NOT
+#             touch backend/data/ or backend/var/, which this script shares
+#             with the Pi and never wipes)
 set -u
 
 # Best-effort LAN IP (macOS via `route`, Linux via `ip route`) — used so
@@ -163,7 +174,6 @@ fi
 export PYTHONPATH="$BACKEND_DIR"
 export MQTT_BROKER=127.0.0.1
 export MQTT_PORT=1883
-export MIRROR_VAR_DIR="$VAR_DIR"
 export MAGICMIRROR_DIR="$MM_DIR"
 export MIRROR_CAMERA_SOURCE=webcam
 # Index among AVFoundation's enumerated capture devices — 0 is the built-in
@@ -267,9 +277,8 @@ else
 fi
 
 # 2. Backend: DB init + hardware-free features -------------------------------
-echo "▸ applying DB migrations ($VAR_DIR/smartmirror.db)"
 ( cd "$BACKEND_DIR" && "$PY" -c \
-  'from shared import db, paths; paths.ensure_var_dirs(); db.init(); print("  db:", paths.DB_PATH)' )
+  'from shared import db, paths; paths.ensure_var_dirs(); db.init(); print("▸ applying DB migrations:", paths.DB_PATH)' )
 
 run_bg "scenes"     "scenes.log"     "$PY" -m features.scenes.service
 run_bg "modules"    "modules.log"    "$PY" -m features.modules.daemon

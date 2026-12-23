@@ -1,12 +1,18 @@
 import mqtt, { type MqttClient } from "mqtt";
 
-/** Resolve the broker WS URL: explicit env, else ws://<page-host>:9001
- * (dev/run.sh's local mosquitto — see dev/mosquitto.dev.conf). */
+/** Resolve the broker WS URL: explicit env (dev/run.sh pins this), else
+ * ws(s)://<page-host>:9001 (dev/run.sh's local mosquitto — see
+ * dev/mosquitto.dev.conf / dev/var/mosquitto.tls.conf). Mirrors
+ * frontend/src/services/mqtt.ts's resolveMqttUrl(): a page opened over
+ * https:// (the mkcert TLS setup) cannot open a plain ws:// socket — the
+ * browser blocks it as mixed content — so the fallback must follow the
+ * page's own scheme, not hardcode ws://. */
 export function resolveMqttUrl(): string {
   const env = import.meta.env.VITE_MQTT_URL as string | undefined;
   if (env) return env;
   const host = typeof location !== "undefined" ? location.hostname : "127.0.0.1";
-  return `ws://${host}:9001`;
+  const scheme = typeof location !== "undefined" && location.protocol === "https:" ? "wss" : "ws";
+  return `${scheme}://${host}:9001`;
 }
 
 export const ALL_TOPICS = "smartmirror/#";

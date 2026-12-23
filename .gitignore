@@ -7,6 +7,9 @@ __pycache__/
 .venv-dev/
 venv/
 
+# macOS Finder metadata — not project content, recreated on every Finder visit
+.DS_Store
+
 # Per-Pi backend runtime state — the face dataset + encodings, mic
 # recordings, module-install working state. Backed up by cleanup-pi.sh,
 # never committed. The module store screenshots (backend/data/screenshots/)

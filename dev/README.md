@@ -10,10 +10,20 @@ Starts backend + MagicMirror + frontend locally, no Pi needed:
 
 ```bash
 dev/run.sh            # start everything
-dev/run.sh --clean    # wipe dev/var/ first (fresh DB)
+dev/run.sh --clean    # wipe dev/var/ first (fresh mkcert cert, venv, logs)
 ```
 
 Ctrl+C stops everything it started.
+
+**Mirror state is shared with the Pi, not isolated.** `run.sh` reads/writes
+`backend/data/smartmirror.db` and `backend/var/` directly — the same files a
+Pi uses — not a separate dev copy. Enrolling your own face from this
+machine's webcam, or building a scene while testing, is real mirror state:
+it will show up in `git status`/`git diff` on `backend/data/smartmirror.db`
+like any other change. Review before committing. `--clean` does **not**
+touch this state (it only wipes `dev/var/`'s TLS cert/venv/logs) — there is
+no dev-only `--clean` for the DB/dataset by design, since wiping them would
+delete real enrolled profiles too.
 
 Missing dependencies are installed automatically on first run — the Python
 venv for the backend (including the camera feature's face_recognition/
@@ -98,8 +108,10 @@ macOS will ask the current terminal/app for Camera access (System Settings →
 Privacy & Security → Camera) — approve it once, then re-run `dev/run.sh`.
 
 **Enrollment:** training a face (the dev console's "Learn" flow) writes into
-`dev/var/dataset/` and `dev/var/encoded_faces.pickle`, same as a Pi's
-`backend/var/` — separate from it, never touching your real enrolled faces.
+`backend/var/dataset/` and `backend/var/encoded_faces.pickle` — the SAME
+files a Pi uses (see the shared-state note above). There is no dev-only
+dataset any more: a photo enrolled from this machine's webcam becomes a real
+profile, with a real `camera_photos` row in the committed DB.
 
 ## `frontend/` — hardware simulator
 
@@ -145,14 +157,16 @@ timestamped, horizontally scrollable for long payloads.
 First-time setup: `cd dev/frontend && npm install` (then `dev/run.sh` picks
 it up automatically, or run `npm run dev` directly).
 
-**State:** a separate SQLite DB + dataset under `dev/var/`, and a dedicated
-venv under `dev/.venv/` — `paho-mqtt` plus, for the camera feature,
-`face-recognition`, `mediapipe==0.10.35`, `opencv-contrib-python==4.10.0.84`
-and `setuptools<81` (pinned to versions with a macOS-arm64 wheel; newer
+**State:** the SQLite DB and dataset are the Pi's own — `backend/data/
+smartmirror.db` and `backend/var/` (see the shared-state note above), not a
+dev-only copy. Only the Python venv is dev-only: `dev/.venv/` —
+`paho-mqtt` plus, for the camera feature, `face-recognition`,
+`mediapipe==0.10.35`, `opencv-contrib-python==4.10.0.84` and
+`setuptools<81` (pinned to versions with a macOS-arm64 wheel; newer
 releases of opencv-contrib-python/mediapipe only ship a source tarball for
 this platform, and `face_recognition_models` still imports the now
-split-out `pkg_resources`). Both gitignored, fully separate from the Pi's
-`backend/var/`.
+split-out `pkg_resources`). Gitignored, and has no Pi equivalent (the Pi
+installs these system-wide via `backend/features/camera/setup.sh`).
 
 Radar/distance/display state (calibration, or the display's current
 brightness/contrast/RGB/power) persists to `localStorage` as well as being
