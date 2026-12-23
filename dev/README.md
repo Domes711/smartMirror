@@ -26,17 +26,35 @@ hardware simulator) yourself.
 It also prints this machine's LAN IP (best-effort — `route`/`ifconfig` on
 macOS, `ip route` on Linux) and starts the frontend/hardware-simulator Vite
 servers pinned to it, so another device on the same network (a phone, say)
-can open `http://<lan-ip>:5173` and actually reach the backend/broker —
-not just this machine's own browser. Camera/enrollment still needs a secure
-context, which only `http://localhost` gets automatically in a plain-HTTP
-dev setup, so that one feature only works when opened on this machine
-itself.
+can open `https://<lan-ip>:5173` and actually reach the backend/broker —
+not just this machine's own browser.
+
+**TLS via mkcert:** if `mkcert` is installed (`brew install mkcert`),
+`run.sh` generates a cert for `localhost`/`127.0.0.1`/the LAN IP into
+`dev/var/tls/` and runs the frontend, hardware simulator and mosquitto's
+WebSocket listener over `https://`/`wss://` with it. Unlike the Pi's
+self-signed cert (`setup.sh`), mkcert's cert is signed by a **local CA it
+installs into this Mac's trust store**, so this machine gets zero browser
+warnings automatically. A phone on the LAN needs that CA too — `run.sh`
+copies it to `dev/var/tls/rootCA.pem`; transfer it to the phone (AirDrop,
+etc.) and install it as a trusted certificate once. After that, the phone
+also gets a secure context with no warning, so camera/enrollment works from
+it too — not just `http://localhost` on this machine, which was the only
+option before. Without `mkcert`, `run.sh` falls back to the old plain
+`http://`/`ws://` setup (camera/enrollment then only works at
+`http://localhost:5173` on this machine).
+
+The cert is reissued automatically whenever this machine's LAN IP changes
+(different Wi-Fi, a new network) — the trusted CA itself never changes, so
+nothing needs reinstalling on the phone when that happens, only the leaf
+cert's IP.
 
 **What it starts:**
 
-- a local mosquitto broker (`mosquitto.dev.conf` — plain TCP 1883 + plain
-  WebSocket 9001, no TLS; `localhost` is already a secure context so the
-  frontend's camera code works without the Pi's self-signed cert)
+- a local mosquitto broker — `dev/var/mosquitto.tls.conf` (generated,
+  WebSocket 9001 over `wss://` with the mkcert cert) when mkcert is
+  available, else `mosquitto.dev.conf` (plain TCP 1883 + plain WebSocket
+  9001, no TLS)
 - the hardware-free backend features: `scenes`, `modules`, `ai_modules`,
   `mic`, `presence`, plus the `gateway` (:8000)
 - the **real** camera feature (`features.camera.daemon`, :8001) — see below

@@ -13,7 +13,10 @@ import fs from "node:fs";
 // this same cert once the frontend is HTTPS; see setup.sh and
 // backend/features/camera/setup.sh). Fall back to plain HTTP if it's
 // missing (dev machines, CI) rather than failing the whole config.
-const TLS_DIR = path.resolve(__dirname, "../backend/var/tls");
+// dev/run.sh points VITE_MIRROR_TLS_DIR at its own mkcert-issued cert
+// (dev/var/tls/) instead — a locally-trusted CA, so phones that have
+// installed dev/var/tls/rootCA.pem get no browser warning at all.
+const TLS_DIR = process.env.VITE_MIRROR_TLS_DIR || path.resolve(__dirname, "../backend/var/tls");
 const TLS_KEY = path.join(TLS_DIR, "key.pem");
 const TLS_CERT = path.join(TLS_DIR, "cert.pem");
 const https = fs.existsSync(TLS_KEY) && fs.existsSync(TLS_CERT)

@@ -66,6 +66,70 @@ if [ "${1:-}" = "--clean" ]; then
 fi
 mkdir -p "$VAR_DIR" "$LOG_DIR"
 
+# TLS via mkcert — unlike the Pi's openssl self-signed cert (setup.sh), a
+# mkcert-issued cert is signed by a LOCAL CA that mkcert installs into this
+# Mac's system/browser trust store, so this machine gets zero warnings for
+# free. A phone on the same LAN still needs that CA installed once (mkcert
+# prints its path below; AirDrop/transfer dev/var/tls/rootCA.pem to the
+# phone and install it as a trusted profile) — after that, https://<lan-ip>
+# and wss://<lan-ip>:9001 both just work, with no "accept risk" click ever,
+# unlike a plain self-signed cert the phone would have to click through.
+# Falls back to the plain ws://+http:// dev setup (mosquitto.dev.conf,
+# VITE_MIRROR_TLS_DIR unset) if mkcert isn't installed.
+TLS_DIR="$VAR_DIR/tls"
+MOSQUITTO_CONF="$DEV_DIR/mosquitto.dev.conf"
+if command -v mkcert >/dev/null 2>&1; then
+  # Regenerate whenever the LAN IP baked into the cert's SAN list doesn't
+  # match this run's — a laptop moving between networks (home, office,
+  # a phone's hotspot, ...) gets a fresh IP each time, and a cert issued
+  # for the old one fails hostname validation on the new one even though
+  # the CA itself (already trusted on this Mac/phone) hasn't changed. The
+  # CA/rootCA.pem stays exactly as installed — only the leaf cert rotates.
+  NEEDS_CERT=0
+  if [ ! -f "$TLS_DIR/cert.pem" ] || [ ! -f "$TLS_DIR/key.pem" ]; then
+    NEEDS_CERT=1
+  elif [ -n "$LAN_IP" ] && ! openssl x509 -in "$TLS_DIR/cert.pem" -noout -ext subjectAltName 2>/dev/null | grep -q "$LAN_IP"; then
+    echo "▸ LAN IP changed (now $LAN_IP) — reissuing cert for it"
+    NEEDS_CERT=1
+  fi
+  if [ "$NEEDS_CERT" = 1 ]; then
+    echo "▸ generating mkcert TLS cert ($TLS_DIR)…"
+    mkdir -p "$TLS_DIR"
+    # -install needs an interactive sudo prompt (Keychain write) the first
+    # time ever on this machine — run.sh must itself run in an interactive
+    # terminal for that prompt to reach you. Re-run (idempotent) each time
+    # rather than gating on rootCA.pem existing, since mkcert writes that
+    # file even when the system-trust step fails (e.g. no terminal for
+    # sudo) — a stale rootCA.pem would otherwise mask a CA that was never
+    # actually trusted, silently leaving this machine's own browser warning.
+    mkcert -install \
+      || echo "  ! mkcert -install failed (needs an interactive sudo prompt) — re-run dev/run.sh in a normal terminal, or run 'mkcert -install' by hand, else even this machine will see the browser warning"
+    ( cd "$TLS_DIR" && mkcert -cert-file cert.pem -key-file key.pem \
+        localhost 127.0.0.1 ::1 ${LAN_IP:+"$LAN_IP"} )
+    cp "$(mkcert -CAROOT)/rootCA.pem" "$TLS_DIR/rootCA.pem" 2>/dev/null || true
+  fi
+  if [ -f "$TLS_DIR/cert.pem" ] && [ -f "$TLS_DIR/key.pem" ]; then
+    export VITE_MIRROR_TLS_DIR="$TLS_DIR"
+    MOSQUITTO_CONF="$VAR_DIR/mosquitto.tls.conf"
+    cat >"$MOSQUITTO_CONF" <<MOSQ
+listener 1883
+protocol mqtt
+
+listener 9001
+protocol websockets
+cafile $TLS_DIR/cert.pem
+certfile $TLS_DIR/cert.pem
+keyfile $TLS_DIR/key.pem
+
+allow_anonymous true
+MOSQ
+    echo "  • https:// + wss:// (mkcert cert — trusted on this machine automatically)"
+    echo "  • phone on the LAN: install $TLS_DIR/rootCA.pem once to trust it too"
+  fi
+else
+  echo "! mkcert not found (brew install mkcert) — staying on plain http/ws (camera needs http://localhost on this machine only)"
+fi
+
 # Dedicated venv — Homebrew's python3 is externally-managed (no plain `pip
 # install`), and we don't want to touch the system interpreter just for one
 # dev-only dependency. Only paho-mqtt is needed: the hardware-free features
@@ -195,7 +259,7 @@ if command -v mosquitto >/dev/null; then
     kill $EXISTING_MOSQUITTO_PID 2>/dev/null || true
     sleep 1
   fi
-  run_bg "mosquitto" "mosquitto.log" mosquitto -c "$DEV_DIR/mosquitto.dev.conf"
+  run_bg "mosquitto" "mosquitto.log" mosquitto -c "$MOSQUITTO_CONF"
   sleep 1
 else
   echo "✗ mosquitto not found — install it: brew install mosquitto"
@@ -231,12 +295,17 @@ run_bg "magicmirror" "magicmirror.log" bash -c "cd '$MM_DIR' && npm run server"
 # LAN IP below. Pinned to the LAN IP (not 127.0.0.1) when one was found, so
 # another device on the network (e.g. a phone) can actually reach the
 # backend/broker — a loopback address baked into the bundle would otherwise
-# have that device try to reach itself. Camera/enrollment still needs a
-# secure context, which only http://localhost gets automatically; it won't
-# work when the page is opened over this IP (see the printed note below).
+# have that device try to reach itself.
+#
+# With the mkcert TLS cert above, the page is a secure context (https://) on
+# ANY host, including the LAN IP — so camera/enrollment works from a phone
+# too, not just http://localhost on this machine (the old plain-http
+# limitation). WS_SCHEME/HTTP_SCHEME flip to wss/https together with it.
 DEV_HOST="${LAN_IP:-127.0.0.1}"
+HTTP_SCHEME="http"; WS_SCHEME="ws"
+[ -n "${VITE_MIRROR_TLS_DIR:-}" ] && HTTP_SCHEME="https" && WS_SCHEME="wss"
 run_bg "frontend" "frontend.log" bash -c \
-  "cd '$FRONTEND_DIR' && VITE_MIRROR_HTTP=http://$DEV_HOST:8000 VITE_MQTT_URL=ws://$DEV_HOST:9001 npm run dev"
+  "cd '$FRONTEND_DIR' && VITE_MIRROR_HTTP=http://$DEV_HOST:8000 VITE_MQTT_URL=$WS_SCHEME://$DEV_HOST:9001 npm run dev"
 
 # 5. Hardware simulator (dev/frontend) ---------------------------------------
 # Stands in for radar/distance/display — publishes the same retained
@@ -246,10 +315,10 @@ run_bg "frontend" "frontend.log" bash -c \
 # dev/frontend/README.md.
 HW_SIM_DIR="$DEV_DIR/frontend"
 run_bg "hw-sim" "hw-sim.log" bash -c \
-  "cd '$HW_SIM_DIR' && VITE_MQTT_URL=ws://$DEV_HOST:9001 npm run dev"
+  "cd '$HW_SIM_DIR' && VITE_MQTT_URL=$WS_SCHEME://$DEV_HOST:9001 npm run dev"
 
-FRONTEND_URL="http://localhost:5173"
-HW_SIM_URL="http://localhost:5174"
+FRONTEND_URL="$HTTP_SCHEME://localhost:5173"
+HW_SIM_URL="$HTTP_SCHEME://localhost:5174"
 MM_URL="http://127.0.0.1:8080"
 
 echo
@@ -258,14 +327,20 @@ echo "  frontend     $FRONTEND_URL"
 echo "  hw simulator $HW_SIM_URL"
 echo "  gateway      http://127.0.0.1:8000"
 echo "  magicmirror  $MM_URL"
-echo "  mqtt ws      ws://127.0.0.1:9001"
+echo "  mqtt $WS_SCHEME      $WS_SCHEME://127.0.0.1:9001"
 if [ -n "$LAN_IP" ]; then
   echo "────────────────────────────────────────────"
   echo "  On the local network (another device, e.g. a phone):"
-  echo "  frontend     http://$LAN_IP:5173"
-  echo "  hw simulator http://$LAN_IP:5174"
-  echo "  (camera/enrollment needs a secure context — only works at"
-  echo "   http://localhost:5173 on this machine, not over this IP)"
+  echo "  frontend     $HTTP_SCHEME://$LAN_IP:5173"
+  echo "  hw simulator $HTTP_SCHEME://$LAN_IP:5174"
+  if [ "$HTTP_SCHEME" = "https" ]; then
+    echo "  (secure context on this IP too — camera/enrollment works from the"
+    echo "   phone, but only once it trusts $TLS_DIR/rootCA.pem — install it"
+    echo "   there first, see the mkcert note above)"
+  else
+    echo "  (camera/enrollment needs a secure context — only works at"
+    echo "   http://localhost:5173 on this machine, not over this IP)"
+  fi
 fi
 echo "────────────────────────────────────────────"
 echo "  camera is the real daemon on this machine's webcam (:8001)"
