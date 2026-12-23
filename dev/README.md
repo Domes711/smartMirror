@@ -23,6 +23,15 @@ and `dev/frontend/`, whichever haven't been set up yet. It does not open any
 browser tabs for you — open the URLs it prints (frontend, MagicMirror,
 hardware simulator) yourself.
 
+It also prints this machine's LAN IP (best-effort — `route`/`ifconfig` on
+macOS, `ip route` on Linux) and starts the frontend/hardware-simulator Vite
+servers pinned to it, so another device on the same network (a phone, say)
+can open `http://<lan-ip>:5173` and actually reach the backend/broker —
+not just this machine's own browser. Camera/enrollment still needs a secure
+context, which only `http://localhost` gets automatically in a plain-HTTP
+dev setup, so that one feature only works when opened on this machine
+itself.
+
 **What it starts:**
 
 - a local mosquitto broker (`mosquitto.dev.conf` — plain TCP 1883 + plain

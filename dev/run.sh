@@ -38,6 +38,20 @@
 #   --clean   wipe dev/var/ first (fresh DB, re-seeds the module catalog)
 set -u
 
+# Best-effort LAN IP (macOS via `route`, Linux via `ip route`) — used so
+# another device on the same network (e.g. a phone) can reach this machine's
+# backend/broker, not just the browser tab that started them.
+lan_ip() {
+  local iface
+  if command -v route >/dev/null 2>&1; then
+    iface="$(route get 1.1.1.1 2>/dev/null | awk '/interface:/{print $2}')"
+    [ -n "$iface" ] && ifconfig "$iface" 2>/dev/null | awk '/inet /{print $2; exit}'
+  elif command -v ip >/dev/null 2>&1; then
+    ip route get 1.1.1.1 2>/dev/null | awk '/src/{for(i=1;i<=NF;i++) if ($i=="src") print $(i+1)}'
+  fi
+}
+LAN_IP="$(lan_ip)"
+
 DEV_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$DEV_DIR/.." && pwd)"
 BACKEND_DIR="$REPO_ROOT/backend"
@@ -213,9 +227,16 @@ run_bg "magicmirror" "magicmirror.log" bash -c "cd '$MM_DIR' && npm run server"
 # VITE_MQTT_URL pinned explicitly (not left to the browser-host fallback in
 # resolveMqttUrl()) so every piece — backend, MagicMirror core, both
 # frontends — ends up on the exact same broker this script just started,
-# regardless of whether the page is opened as localhost or 127.0.0.1.
+# regardless of whether the page is opened as localhost, 127.0.0.1 or the
+# LAN IP below. Pinned to the LAN IP (not 127.0.0.1) when one was found, so
+# another device on the network (e.g. a phone) can actually reach the
+# backend/broker — a loopback address baked into the bundle would otherwise
+# have that device try to reach itself. Camera/enrollment still needs a
+# secure context, which only http://localhost gets automatically; it won't
+# work when the page is opened over this IP (see the printed note below).
+DEV_HOST="${LAN_IP:-127.0.0.1}"
 run_bg "frontend" "frontend.log" bash -c \
-  "cd '$FRONTEND_DIR' && VITE_MIRROR_HTTP=http://127.0.0.1:8000 VITE_MQTT_URL=ws://127.0.0.1:9001 npm run dev"
+  "cd '$FRONTEND_DIR' && VITE_MIRROR_HTTP=http://$DEV_HOST:8000 VITE_MQTT_URL=ws://$DEV_HOST:9001 npm run dev"
 
 # 5. Hardware simulator (dev/frontend) ---------------------------------------
 # Stands in for radar/distance/display — publishes the same retained
@@ -225,7 +246,7 @@ run_bg "frontend" "frontend.log" bash -c \
 # dev/frontend/README.md.
 HW_SIM_DIR="$DEV_DIR/frontend"
 run_bg "hw-sim" "hw-sim.log" bash -c \
-  "cd '$HW_SIM_DIR' && VITE_MQTT_URL=ws://127.0.0.1:9001 npm run dev"
+  "cd '$HW_SIM_DIR' && VITE_MQTT_URL=ws://$DEV_HOST:9001 npm run dev"
 
 FRONTEND_URL="http://localhost:5173"
 HW_SIM_URL="http://localhost:5174"
@@ -238,6 +259,14 @@ echo "  hw simulator $HW_SIM_URL"
 echo "  gateway      http://127.0.0.1:8000"
 echo "  magicmirror  $MM_URL"
 echo "  mqtt ws      ws://127.0.0.1:9001"
+if [ -n "$LAN_IP" ]; then
+  echo "────────────────────────────────────────────"
+  echo "  On the local network (another device, e.g. a phone):"
+  echo "  frontend     http://$LAN_IP:5173"
+  echo "  hw simulator http://$LAN_IP:5174"
+  echo "  (camera/enrollment needs a secure context — only works at"
+  echo "   http://localhost:5173 on this machine, not over this IP)"
+fi
 echo "────────────────────────────────────────────"
 echo "  camera is the real daemon on this machine's webcam (:8001)"
 echo "  radar / distance / display are NOT started as real daemons —"

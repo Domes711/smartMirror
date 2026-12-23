@@ -11,7 +11,6 @@ set -e
 . "$(cd "$(dirname "$0")/../../shared" && pwd)/setup-lib.sh"
 
 echo "── modules ──"
-init_db
 
 # No seed call here — features.modules.daemon's main() already calls
 # catalog.seed_builtins() on every boot (idempotent, no network).
