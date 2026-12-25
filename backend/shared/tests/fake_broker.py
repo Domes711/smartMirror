@@ -22,6 +22,7 @@ class Message(NamedTuple):
     payload: dict
     retain: bool
     qos: int
+    sender: str | None    # the feature, None for the test itself
 
 
 class FakeBroker:
@@ -46,7 +47,7 @@ class FakeBroker:
         text = payload if isinstance(payload, str) else json.dumps(payload)
         if retain is None:
             retain = topics.kind(topic) in topics.RETAINED
-        self.run(lambda: self._deliver(topic, text, retain, 1))
+        self.run(lambda: self._deliver(None, topic, text, retain, 1))
 
     def crash(self, feature: str) -> None:
         """The process died, so the broker sends its last will."""
@@ -54,7 +55,7 @@ class FakeBroker:
             for client in self._clients:
                 if client.connected and client.last_will[0] == topics.online(feature):
                     self._disconnect(client)
-                    self._deliver(*client.last_will, True, 1)
+                    self._deliver(client.bus.feature, *client.last_will, True, 1)
         self.run(crash)
 
     def shut_down(self) -> None:
@@ -122,14 +123,15 @@ class FakeBroker:
             client.connected = False
             client.on_lost()
 
-    def _deliver(self, topic: str, text: str, retain: bool, qos: int) -> None:
+    def _deliver(self, sender: str | None, topic: str, text: str, retain: bool,
+                 qos: int) -> None:
         if not self._running:
             return
         try:
             payload = json.loads(text)
         except ValueError:
             payload = text
-        self.sent.append(Message(topic, payload, retain, qos))
+        self.sent.append(Message(topic, payload, retain, qos, sender))
         if retain:
             self.retained[topic] = text
         for client in self._clients:
@@ -159,12 +161,12 @@ class _FakeConnection:
     def publish(self, topic, text, retain, qos):
         def publish():
             if self.connected:
-                self.broker._deliver(topic, text, retain, qos)
+                self.broker._deliver(self.bus.feature, topic, text, retain, qos)
         self.broker.run(publish)
 
     def stop(self):
         def stop():
             if self.connected:
-                self.broker._deliver(*self.last_will, True, 1)
+                self.broker._deliver(self.bus.feature, *self.last_will, True, 1)
             self.started = self.connected = False
         self.broker.run(stop)

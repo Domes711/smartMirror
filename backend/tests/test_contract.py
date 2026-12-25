@@ -1,0 +1,91 @@
+"""The code must match docs/v1/workflows.html, the contract between features.
+
+When a test fails, either the code drifted away, or the contract changed on
+purpose. Then change both.
+"""
+
+import pytest
+
+from shared import topics
+from shared.tests import workflows
+
+SUBSCRIPTIONS = workflows.DATA["subscriptions"]
+
+# feature -> function that returns its Bus with everything registered, not
+# started. A feature is added here in the step that rewrites it.
+FINISHED = {}
+
+
+def in_workflows() -> set[str]:
+    return {m["topic"] for _, _, _, m in workflows.messages()}
+
+
+def test_every_topic_of_the_workflows_is_in_the_code():
+    missing = {t for t in in_workflows()
+               if not any(topics.matches(p, t) for p in topics.all_topics())}
+    assert missing == set(), "missing in shared/topics.py"
+
+
+def test_every_topic_in_the_code_is_in_the_workflows():
+    unknown = {p for p in topics.all_topics()
+               if not any(topics.matches(p, t) for t in in_workflows())}
+    assert unknown == set(), "in shared/topics.py, but in no workflow"
+
+
+def test_the_same_kinds_are_retained():
+    assert set(workflows.DATA["retainedKinds"]) == set(topics.RETAINED)
+
+
+def test_the_same_features_exist():
+    assert set(SUBSCRIPTIONS) == set(topics.FEATURES) | {"gateway"}
+
+
+def test_commands_with_an_answer_are_the_same():
+    """A command has a requestId in the workflows exactly when it is among
+    `requests` in the code."""
+    wrong = set()
+    for _, _, _, m in workflows.messages():
+        _, feature, kind, *name = m["topic"].split("/")
+        if kind == "command" and (
+                "requestId" in m["data"]) != topics.is_request(feature, name[0]):
+            wrong.add(m["topic"])
+    assert wrong == set()
+
+
+def test_everybody_sends_only_their_own_topics():
+    """Commands can be sent by anybody and settings only by data."""
+    wrong = set()
+    for workflow, _, sender, m in workflows.messages():
+        owner, kind = m["topic"].split("/")[1:3]
+        match kind:
+            case "command":
+                continue
+            case "config":
+                right = sender == "data"
+            case _:
+                right = sender == owner
+        if not right:
+            wrong.add((workflow, sender, m["topic"]))
+    assert wrong == set()
+
+
+def test_everybody_subscribes_to_what_they_receive():
+    missing = {(receiver, m["topic"])
+               for _, _, _, m in workflows.messages() for receiver in m["to"]
+               if not any(topics.matches(p, m["topic"])
+                          for p in SUBSCRIPTIONS[receiver])}
+    assert missing == set()
+
+
+def test_no_subscription_is_useless():
+    received = {(receiver, m["topic"])
+                for _, _, _, m in workflows.messages() for receiver in m["to"]}
+    useless = {(feature, p) for feature, patterns in SUBSCRIPTIONS.items()
+               for p in patterns
+               if not any(f == feature and topics.matches(p, t) for f, t in received)}
+    assert useless == set()
+
+
+@pytest.mark.parametrize("feature", FINISHED)
+def test_a_finished_feature_subscribes_to_what_the_workflows_say(feature):
+    assert FINISHED[feature]().subscriptions() == set(SUBSCRIPTIONS[feature])
