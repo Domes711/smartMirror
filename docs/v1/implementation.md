@@ -156,6 +156,7 @@ New and rewritten features have the same files and the same split as the current
 - **No `__init__.py`** in `features/`.
 - **Hardware libraries** are imported inside functions, so the tests run on a Mac.
 - **Every file starts with a docstring** that says what belongs in it. Comments explain why, not what. Code, comments and output of scripts are in English.
+- **Choosing by one value** uses `match` in Python and `switch` in JavaScript, not a chain of `if`/`elif`/`else`. A plain `if` stays for a single check and for conditions about different things.
 - **A missing file is fine** when the feature has nothing to put in it. Do not create empty ones.
 
 `radar`, `distance`, `scenes` and `presence` do not follow this fully yet: `radar` has its topics in `mqtt.py`, `radar` and `distance` have their rules in `daemon.py`, `scenes` starts from `service.py`, and `presence` has neither `mqtt.py` nor a unit file. Bring each one to this structure in the step that rewrites it. `config.py`, which reads settings from the database, disappears everywhere.
@@ -212,7 +213,7 @@ New and rewritten features have the same files and the same split as the current
 - **`photos-delete`** deletes the folder of the profile, removes the person from the face data and only then answers.
 - **Settings** from `config/set` are always used, also after a restart. Today the camera ignores the saved tolerance and resolution.
 - **`presenceDriven`** is true after start.
-- **Existing photos** need a one-time script: rename the folders from names to numbers with the mapping from the converted database, give every file a `photoId`, train once. Copy the folder first.
+- **Existing photos** need a one-time script: rename the folders from names to numbers by the names of the profiles, which the owner has created in the new database first, give every file a `photoId`, train once. Copy the folder first.
 - **The live picture** stays on HTTP at `127.0.0.1:8001/stream.mjpg` and is reachable only through the gateway in dev mode. All other HTTP routes of the camera go away.
 
 ### `mic`
@@ -251,6 +252,7 @@ New and rewritten features have the same files and the same split as the current
 
 - Everything is identified by `sessionId`. The name is only used when a module is created.
 - `draft-create` adjusts the name with `normalize_name()` before the first file is written, so the folder, the files and the registered module have the same name.
+- `draft-create` refuses a name that a module in the catalog already has, with `nameTaken`. Installing would otherwise overwrite that module. No workflow says yet how `ai_modules` finds out, decide it in step 19.
 - The agent must also write the fields a module needs to be set up into `fields.json` in the working folder. Check the file on install and send it in `catalog-save`. Do not copy it to the mirror.
 - `install` runs `npm install` when the module has dependencies, copies the module, then calls `catalog-save`, then `core/command/module-reload`.
 - `description` of a conversation is never overwritten by an answer of the agent.
@@ -325,7 +327,7 @@ The steps, their order and how each one is checked are in `plan.md`. Do one step
 ### Switching the mirror over
 
 1. Stop everything. Back up the database with its `-wal` and `-shm` files, and the folder with photos.
-2. Run the conversion of the database and then the script for photos.
+2. Start `data`, import the store and create the profiles. Then run the script for photos.
 3. Install the new units, the broker configuration and the password.
 4. Start the broker, then the features in any order.
 5. Go through the checklist on the real mirror. If something fails, stop, restore the backup and start the old version.

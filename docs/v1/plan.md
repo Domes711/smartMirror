@@ -56,7 +56,7 @@ Say plainly when something does not work or was not tested. A step with a failin
 | [ ] | [1. Database: tables and connection](#step-1-database-tables-and-connection) | An empty database with all tables |
 | [ ] | [2. Database: settings, profiles and messages for people](#step-2-database-settings-profiles-and-messages-for-people) | The first functions with tests |
 | [ ] | [3. Database: scenes, catalog and AI conversations](#step-3-database-scenes-catalog-and-ai-conversations) | All functions of the database |
-| [ ] | [4. Database: first start, store import and conversion](#step-4-database-first-start-store-import-and-conversion) | Your real data in the new database |
+| [ ] | [4. Database: first start and store import](#step-4-database-first-start-and-store-import) | A new database with a clock and the store |
 | [ ] | [5. Shared code for messages](#step-5-shared-code-for-messages) | Two test programs that talk to each other |
 | [ ] | [6. Contract tests](#step-6-contract-tests) | A test that watches over the workflows |
 | [ ] | [7. `data`: start, settings and profiles](#step-7-data-start-settings-and-profiles) | `data` sends settings to everybody |
@@ -167,25 +167,23 @@ The rest of `service.py` works.
 
 ---
 
-### Step 4: Database: first start, store import and conversion
+### Step 4: Database: first start and store import
 
-A new mirror starts with something to show, and the current data can be moved.
+A new mirror starts with something to show. The old database is not converted, the owner starts with a new one.
 
 **Do**
 
 - `seed.py` for an empty database.
 - `store_import.py` writing to the new tables.
-- `convert.py` that reads a copy of the old database and creates the new one.
 
-**Leave alone:** The original database. The script gets a copy and must not write to it.
+**Leave alone:** The old database.
 
 **Check**
 
-- [ ] Run the conversion on a copy of your database. It prints the numbers of rows, no contents.
-- [ ] The old and new numbers match, except for the tables that are not copied.
-- [ ] Open the new file and look at your profiles, one scene and one module with its settings.
-- [ ] The checksum of the copy is the same before and after.
-- [ ] Run it again. It refuses, because the new file already exists.
+- [ ] Start with an empty database. It has the default profile, the shipped modules and one scene with a clock.
+- [ ] Start again. Nothing changes and the ids stay the same.
+- [ ] Run the store import. The catalog has about 1,400 modules with their fields, tags and pictures.
+- [ ] Run the import again. The ids stay the same and nothing people have set is lost.
 
 **Stop.** Report and wait for approval. The owner commits.
 
@@ -530,6 +528,7 @@ The AI workshop works on the new messages.
 - [ ] Restart the feature in the middle and send another message. The agent remembers the conversation.
 - [ ] Edit a store module and install it. Its name and address in the catalog are unchanged.
 - [ ] Ask for a file outside the working folder. It is refused.
+- [ ] Create a module with the name of a module from the store. It is refused with `nameTaken`.
 - [ ] Make the agent fail. The stream ends with `error`.
 
 **Stop.** Report and wait for approval. The owner commits.

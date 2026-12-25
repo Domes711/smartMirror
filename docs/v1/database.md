@@ -15,10 +15,9 @@ This document is the specification of the new SmartMirror database and the work 
 7. [Rules outside the schema](#rules-outside-the-schema)
 8. [Operations](#operations)
 9. [First start](#first-start)
-10. [Converting the old database](#converting-the-old-database)
-11. [SQL](#sql)
-12. [Done when](#done-when)
-13. [Open decisions](#open-decisions)
+10. [SQL](#sql)
+11. [Done when](#done-when)
+12. [Open decisions](#open-decisions)
 
 ## Your task
 
@@ -32,15 +31,15 @@ Put everything in `backend/features/data/`. Follow the repository pattern: SQL i
 |---|---|
 | `schema_v1.sql` | The SQL from this document, unchanged. |
 | `db.py` | Connection, transactions and the migration runner. Start from `backend/shared/db.py`, which already solves threads and locking. |
+| `constants.py` | Fixed values: allowed values, limits and formats. |
 | `defaults.py` | Default settings and the list of allowed keys per device. |
 | `store/` | One module per group of tables. SQL only, no rules. |
 | `service.py` | The functions listed under [Operations](#operations). All rules live here. |
 | `seed.py` | First start of an empty database. |
 | `store_import.py` | The store import, a copy of `features/modules/store_import.py` that writes to the new schema. The original stays. It is still started by hand. |
-| `convert.py` | One-time conversion of the old database. |
 | `tests/` | Tests for everything above. |
 
-Suggested order: schema and `db.py`, then defaults and seed, then store and service, then the import, then the conversion. Write the tests along with each step.
+Suggested order: schema and `db.py`, then defaults and seed, then store and service, then the import. The old database is not converted, the owner starts with a new one. Write the tests along with each step.
 
 ### Database file
 
@@ -573,7 +572,7 @@ How `scenes-save` works:
 | Topic | Input | What it does | Returns |
 |---|---|---|---|
 | `catalog-list` | `offset`, `limit`, `search`, `tag`, `installed` | One page of modules sorted by name, ignoring case. `search` looks in the name, both labels, both descriptions and tags. With `installed` true it returns only installed modules, including `custom` ones. Otherwise `custom` ones are left out. | `modules`, `total` |
-| `catalog-get` | `moduleId` | Everything about one module. `usedBy` lists the profiles that have it. `sessionId` is its conversation in the AI workshop, or null. | the module, `sessionId`, `images`, `fields`, `usedBy` |
+| `catalog-get` | `moduleId` | Everything about one module. `usedBy` lists the profiles that have it. `sessionId` is its conversation in the AI workshop, or null. | the module with its `category`, `source`, `maintainer`, `stars` and `tags`, `sessionId`, `images`, `fields` with everything the form needs, `usedBy` |
 | `catalog-save` | `moduleName`, `label`, `description`, `sessionId`, `fields` | Writes a module from the AI workshop, see the rules above. | `moduleId` |
 | `module-uninstall` | `moduleId`, `profileId` | Uninstalls it, see the rules above. | `moduleName` |
 | none | list of folder names | Copies the report of the `modules` feature into the catalog. | whether anything changed |
@@ -613,53 +612,7 @@ On an empty database, `seed.py` does this in one transaction:
 2. Adds the modules that ship with the project as `source` `custom`, with `installedAt` set. Take the list with its fields from `BUILTIN` in `backend/features/modules/catalog.py`.
 3. Gives the default profile the `clock` module and a default scene, labelled `Celý den`, with the clock at `top_left`. The mirror is then not blank.
 
-Step 2 also runs on every later start, so a change of the list in code reaches the database. It must keep the ids and must not touch anything people have set. Steps 1 and 3 run only when the database has no profiles, so they also skip a converted database.
-
-## Converting the old database
-
-`convert.py` reads the old file and creates the new one. It never writes to the old file, so going back means deleting the new one. It refuses to run when the new file already exists.
-
-1. Copy the old file together with `-wal` and `-shm` into a temporary folder, and work with the copy. Stop the old features first.
-2. Run `REINDEX` on the copy, then `PRAGMA integrity_check`. Stop if it does not say `ok`.
-3. Create the new database without the seed and copy the data in one transaction.
-4. Run `PRAGMA foreign_key_check` and `PRAGMA integrity_check` on the new file.
-5. Compare the row counts and print them, without any contents.
-
-**Step 2 matters.** The development database checked on 23 December 2026 has a damaged index on `module_fields`. A plain `COUNT(*)` returns 2,985, but the table holds 2,991 rows. Without the repair, six fields of `MMM-xiaomi` and `MMM-yandex-route` could be lost.
-
-### Tables
-
-| Old | New | Notes |
-|---|---|---|
-| `profiles` | `profiles` | Gets a numeric `id`, the default profile first. The name `default` becomes `Výchozí`. Everything that used the name now uses `profileId`. |
-| `scene_instances` | `profile_modules` | The text id, for example `clock`, becomes a number. Remember the pairs for the next two rows. |
-| `scene_windows` | `scenes` | `from_cron` and `to_cron` keep their values. `window_name` is dropped, but use it as the label when the label is empty. |
-| `scene_window_entries` | `scene_modules` | `window_id` becomes `sceneId`, `instance_id` becomes `profileModuleId`. |
-| `scene_default_entries` | `scenes` and `scene_modules` | For each profile that has rows here, create one scene labelled `Výchozí` without times and put the modules in it. A profile without rows here gets no default scene, not even the default profile. The mirror is then empty when no other scene applies, and that is fine. |
-| `module_catalog` | `module_catalog` | Keep the ids. Set `installedAt` for every row whose `source` is not `community`, because the old table leaves it empty for `custom` modules. |
-| `module_fields`, `module_tags`, `module_images`, `module_screenshots` | same names | Keep ids and values, only the column names change. |
-| `ai_module_sessions` | `ai_module_sessions` | `scope` becomes `status`. |
-| `ai_module_messages` | `ai_module_messages` | Only the column names change. |
-| `*_config` | `*_config` | `monitor_config` becomes `display_config`. See below. |
-| `camera_photos` | not copied | Photos belong to the camera. A later task renames the files. |
-| `module_install_jobs` | not copied | Only a history of finished installs. |
-| none | `messages` | New table, it starts empty. |
-
-### Times
-
-The old database stores times as `2026-12-23 17:30:00`, already in UTC. Write them as `2026-12-23T17:30:00Z`.
-
-### Settings
-
-Convert the key to `camelCase`. Skip a value that equals the default in code. These keys are special:
-
-| Old key | What to do |
-|---|---|
-| `monitor_config.dim_timeout_s` | Move to `core_config.dimTimeoutS`. |
-| `monitor_config.brightness_night`, `sleep_timeout_s`, `ddc_bus` | Drop. Nothing uses them. |
-| `camera_config.recognition_timeout_s` | Drop. Nothing uses it. |
-
-For shared devices take only the rows of the default profile and drop personal ones.
+Step 2 also runs on every later start, so a change of the list in code reaches the database. It must keep the ids and must not touch anything people have set. Steps 1 and 3 run only when the database has no profiles.
 
 ## SQL
 
@@ -864,7 +817,6 @@ CREATE INDEX idx_scene_modules_profile_module ON scene_modules(profileModuleId);
 - [ ] A report from `modules` with an empty list deletes no settings and no scenes.
 - [ ] Saving an edited store module keeps its name and `repoUrl`.
 - [ ] Deleting a conversation removes its messages and keeps the module.
-- [ ] The conversion of a copy of the real database passes both checks, keeps all catalog rows and leaves the old file unchanged.
 - [ ] The old tests still pass, and the diff touches only `backend/features/data/` and `backend/shared/paths.py`.
 
 Run the tests with `python3 -m pytest` in `backend/`. Every test must use its own temporary database, never the real one. The `sandbox` fixture in `backend/conftest.py` shows how.
