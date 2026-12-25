@@ -98,7 +98,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"work","feature":"data","title":"Connects to the broker","note":"It leaves a last will there: when it crashes, the broker sends online false for it. Then it subscribes to the topics it reacts to."},
 {"type":"work","feature":"data","title":"Opens the database","note":"Runs missing schema changes. In an empty database it creates the default profile, the shipped modules and a scene with a clock.","tables":["schema_migrations","profiles","module_catalog","scenes"]},
 {"type":"message","from":"data","note":"From now on the gateway accepts requests that need the database.","messages":[{"topic":"smartmirror/data/online","to":["gateway"],"data":{"online":true}}]},
-{"type":"message","from":"data","note":"The app has the list of profiles as soon as it connects.","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true},{"profileId":2,"name":"Domesek","isDefault":false}]}}]},
+{"type":"message","from":"data","note":"The app has the list of profiles as soon as it connects.","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true,"createdAt":"2026-12-20T09:00:00Z"},{"profileId":2,"name":"Domesek","isDefault":false,"createdAt":"2026-12-23T17:00:00Z"}]}}]},
 {"type":"message","from":"core","via":"retained","note":"Data learns who is at the mirror. If core is not running yet, nothing arrives and the default profile applies.","messages":[{"topic":"smartmirror/core/state","to":["data"],"data":{"mode":"asleep","profileId":null}}]},
 {"type":"message","from":"modules","via":"retained","note":"What is really on disk. If modules is not running yet, this arrives later.","messages":[{"topic":"smartmirror/modules/state","to":["data"],"data":{"installed":["clock","MMM-Mail"]}}]},
 {"type":"work","feature":"data","title":"Matches the catalog with the disk","note":"Records which modules are installed. Deletes nothing.","tables":["module_catalog"]},
@@ -118,7 +118,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"name":"","steps":[
 {"type":"work","feature":"broker","title":"The broker restarted","note":"It forgot the stored messages."},
 {"type":"work","feature":"data","title":"Data reconnects","note":"It leaves its last will again and subscribes."},
-{"type":"message","from":"data","note":"The same as after start.","messages":[{"topic":"smartmirror/data/online","to":["gateway"],"data":{"online":true}},{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true},{"profileId":2,"name":"Domesek","isDefault":false}]}}]},
+{"type":"message","from":"data","note":"The same as after start.","messages":[{"topic":"smartmirror/data/online","to":["gateway"],"data":{"online":true}},{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true,"createdAt":"2026-12-20T09:00:00Z"},{"profileId":2,"name":"Domesek","isDefault":false,"createdAt":"2026-12-23T17:00:00Z"}]}}]},
 {"type":"message","from":"data","note":"Every feature gets only its own settings. Data fills in whatever nobody changed from the defaults in code. Presence, modules and ai_modules are not here, because they have nothing to set.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":2,"brightnessDay":60,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":2,"dimTimeoutS":30}},{"topic":"smartmirror/camera/config/set","to":["gateway","camera"],"data":{"rotation":180,"resolutionWidth":640,"resolutionHeight":480,"framerate":15,"recognitionTolerance":0.5,"brightness":0,"contrast":1,"saturation":1,"sharpness":1,"autoExposure":true,"exposureTimeUs":null,"exposureValue":0,"autoWhiteBalance":true,"awbMode":"Auto","analogueGain":null,"noiseReduction":"Fast"}},{"topic":"smartmirror/radar/config/set","to":["gateway","radar"],"data":{"zone":{"x":400,"y":1500},"xOffset":0,"invertX":false,"enterFrames":3,"maxRangeMm":6000,"minSpeed":0,"alpha":0.3,"deadbandMm":60,"exclusions":[]}},{"topic":"smartmirror/distance/config/set","to":["gateway","distance"],"data":{"warnCm":30,"maxRangeCm":400,"avgWindowMs":1000,"absentAfterN":3}},{"topic":"smartmirror/mic/config/set","to":["gateway","mic"],"data":{"device":"default","satelliteName":"Smart Mirror","wakeWord":"ok_nabu","inputGain":80}},{"topic":"smartmirror/speaker/config/set","to":["gateway","speaker"],"data":{"device":"default","volume":60}},{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":5,"profileId":2,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":12,"position":"top_left","sort":0}]}],"profileModules":[{"profileModuleId":12,"profileId":2,"moduleId":42,"moduleName":"MMM-Mail","placement":"region","values":{"host":"imap.seznam.cz"}}]}}]},
 {"type":"message","from":"scenes","note":"Scenes prepared the files for the mirror. Core sees from the version that it should load them.","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":false}}]}
 ]}
@@ -150,7 +150,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"camera","note":"The camera recognized Domesek.","messages":[{"topic":"smartmirror/camera/event/recognition","to":["gateway","core"],"data":{"profileId":2}}]},
 {"type":"message","from":"camera","note":"It does not have to search any more.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"idle","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
 {"type":"message","from":"core","note":"The mirror shows his scene.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":2}}]},
-{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["monitor_config","core_config"]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["display_config","core_config"]},
 {"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":2,"brightnessDay":60,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":2,"dimTimeoutS":30}}]},
 {"type":"message","from":"display","note":"The real brightness of the monitor.","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":true,"brightness":60,"contrast":70,"red":100,"green":100,"blue":100}}]}
 ]},
@@ -164,7 +164,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"camera","note":"It recognized nobody within 5 seconds.","messages":[{"topic":"smartmirror/camera/event/recognition","to":["gateway","core"],"data":{"profileId":null}}]},
 {"type":"message","from":"camera","note":"The camera now watches fingers. Two fingers start a new recognition.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"gesture","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
 {"type":"message","from":"core","note":"The default profile is shown.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":1}}]},
-{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["monitor_config","core_config"]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["display_config","core_config"]},
 {"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":1,"brightnessDay":80,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":1,"dimTimeoutS":30}}]}
 ]},
 {"name":"only one sensor sees somebody","steps":[
@@ -180,7 +180,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"core","note":"The mirror dims and waits dimTimeoutS seconds.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"dimming","profileId":2}}]},
 {"type":"message","from":"display","note":"After offDelayS seconds the monitor switches off.","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":false}}]},
 {"type":"message","from":"core","note":"The mirror fell asleep.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"asleep","profileId":null}}]},
-{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["monitor_config","core_config"]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["display_config","core_config"]},
 {"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":1,"brightnessDay":80,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":1,"dimTimeoutS":30}}]}
 ]},
 {"name":"comes right back","steps":[
@@ -200,7 +200,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"camera","note":"This time it recognized Domesek.","messages":[{"topic":"smartmirror/camera/event/recognition","to":["gateway","core"],"data":{"profileId":2}}]},
 {"type":"message","from":"camera","note":"It does not have to search any more.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"idle","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
 {"type":"message","from":"core","note":"His scene is shown instead of the default profile.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":2}}]},
-{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["monitor_config","core_config"]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["display_config","core_config"]},
 {"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":2,"brightnessDay":60,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":2,"dimTimeoutS":30}}]},
 {"type":"message","from":"display","note":"The real brightness of the monitor.","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":true,"brightness":60,"contrast":70,"red":100,"green":100,"blue":100}}]}
 ]},
@@ -224,7 +224,19 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"gateway","note":"Both the monitor and the picture switch on.","messages":[{"topic":"smartmirror/display/command/active","to":["display"],"data":{"active":true}},{"topic":"smartmirror/core/command/active","to":["core"],"data":{"active":true}}]},
 {"type":"message","from":"display","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":true,"brightness":80,"contrast":70,"red":100,"green":100,"blue":100}}]},
 {"type":"message","from":"core","note":"The default profile is shown.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":1}}]},
-{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["monitor_config","core_config"]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["display_config","core_config"]},
+{"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":1,"brightnessDay":80,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":1,"dimTimeoutS":30}}]}
+]},
+{"name":"wake and nobody comes","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Wake the mirror."},
+{"type":"message","from":"gateway","note":"Both the monitor and the picture switch on.","messages":[{"topic":"smartmirror/display/command/active","to":["display"],"data":{"active":true}},{"topic":"smartmirror/core/command/active","to":["core"],"data":{"active":true}}]},
+{"type":"message","from":"display","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":true,"brightness":80,"contrast":70,"red":100,"green":100,"blue":100}}]},
+{"type":"message","from":"core","note":"The default profile is shown.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":1}}]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["display_config","core_config"]},
+{"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":1,"brightnessDay":80,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":1,"dimTimeoutS":30}}]},
+{"type":"message","from":"display","note":"Nobody is at the mirror, so offDelayS runs from the moment it was woken. Somebody coming would cancel it.","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":false}}]},
+{"type":"message","from":"core","note":"The same with dimTimeoutS. The picture was not dimmed in the meantime.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"asleep","profileId":null}}]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["display_config","core_config"]},
 {"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":1,"brightnessDay":80,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":1,"dimTimeoutS":30}}]}
 ]},
 {"name":"sleep","steps":[
@@ -317,7 +329,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"name":"per profile","steps":[
 {"type":"work","feature":"gateway","title":"Request from the app","note":"Monitor brightness 60 for profile 2."},
 {"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/config-save","to":["data"],"data":{"requestId":"a1","device":"display","profileId":2,"values":{"brightnessDay":60}}}]},
-{"type":"work","feature":"data","title":"Checks and saves","note":"Refuses an unknown key or a missing profile.","tables":["monitor_config"]},
+{"type":"work","feature":"data","title":"Checks and saves","note":"Refuses an unknown key or a missing profile.","tables":["display_config"]},
 {"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-save","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
 {"type":"message","from":"data","note":"Sent because profile 2 is at the mirror right now.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":2,"brightnessDay":60,"offDelayS":30}}]},
 {"type":"message","from":"display","note":"Only now does the app know that the brightness really changed.","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":true,"brightness":60}}]}
@@ -325,7 +337,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"name":"the profile is not at the mirror","steps":[
 {"type":"work","feature":"gateway","title":"Request from the app","note":"Monitor brightness 60 for profile 2."},
 {"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/config-save","to":["data"],"data":{"requestId":"a1","device":"display","profileId":2,"values":{"brightnessDay":60}}}]},
-{"type":"work","feature":"data","title":"Checks and saves","tables":["monitor_config"]},
+{"type":"work","feature":"data","title":"Checks and saves","tables":["display_config"]},
 {"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-save","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
 {"type":"work","feature":"data","title":"Sends nothing to display","note":"It sends it when the mirror shows profile 2."}
 ]},
@@ -347,7 +359,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"name":"per profile","steps":[
 {"type":"work","feature":"gateway","title":"Request from the app","note":"Back to the default picture for profile 2."},
 {"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/config-reset","to":["data"],"data":{"requestId":"a1","device":"display","profileId":2}}]},
-{"type":"work","feature":"data","title":"Deletes the values of profile 2","note":"Other profiles are not affected.","tables":["monitor_config"]},
+{"type":"work","feature":"data","title":"Deletes the values of profile 2","note":"Other profiles are not affected.","tables":["display_config"]},
 {"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-reset","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
 {"type":"message","from":"data","note":"Only when profile 2 is at the mirror right now.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":2,"brightnessDay":80,"offDelayS":30}}]}
 ]},
@@ -367,7 +379,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/profile-create","to":["data"],"data":{"requestId":"a1","name":"Domesek"}}]},
 {"type":"work","feature":"data","title":"Saves the profile","note":"The name must not be empty or taken.","tables":["profiles"]},
 {"type":"message","from":"data","note":"The app gets the number of the new profile and can start taking photos.","messages":[{"topic":"smartmirror/data/result/profile-create","to":["gateway"],"data":{"requestId":"a1","status":"done","profileId":2}}]},
-{"type":"message","from":"data","note":"The new list for all apps.","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true},{"profileId":2,"name":"Domesek","isDefault":false}]}}]}
+{"type":"message","from":"data","note":"The new list for all apps.","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true,"createdAt":"2026-12-20T09:00:00Z"},{"profileId":2,"name":"Domesek","isDefault":false,"createdAt":"2026-12-23T17:00:00Z"}]}}]}
 ]}
 ]},
 {"id":"pupdate","title":"Rename a profile","when":"When a person changes the name in the app.","about":"The name is for display only. Photos, scenes and settings do not change.","onFailure":"A profile that does not exist ends with the error notFound, a taken name with nameTaken.","variants":[
@@ -376,7 +388,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/profile-update","to":["data"],"data":{"requestId":"a1","profileId":2,"name":"Dominik"}}]},
 {"type":"work","feature":"data","title":"Changes the name","tables":["profiles"]},
 {"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/profile-update","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
-{"type":"message","from":"data","note":"The new list for all apps.","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true},{"profileId":2,"name":"Dominik","isDefault":false}]}}]}
+{"type":"message","from":"data","note":"The new list for all apps.","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true,"createdAt":"2026-12-20T09:00:00Z"},{"profileId":2,"name":"Dominik","isDefault":false,"createdAt":"2026-12-23T17:00:00Z"}]}}]}
 ]}
 ]},
 {"id":"pdelete","title":"Delete a profile","when":"When a person deletes a user in the app.","about":"First the photos in the camera, then the profile in the database. No photos of a person who no longer exists are left behind.","onFailure":"When the photos are gone but data crashes in the meantime, the profile stays without photos and the deletion can be started again.","variants":[
@@ -388,8 +400,8 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"work","feature":"camera","title":"Deletes the photos of profile 2"},
 {"type":"message","from":"camera","note":"The new list of photos.","messages":[{"topic":"smartmirror/camera/state/photos","to":["gateway"],"data":{"photos":[]}}]},
 {"type":"message","from":"camera","note":"Only now may it be deleted from the database.","messages":[{"topic":"smartmirror/camera/result/photos-delete","to":["data"],"data":{"requestId":"d7","status":"done"}}]},
-{"type":"work","feature":"data","title":"Deletes the profile","note":"Scenes, modules, messages and settings disappear with it.","tables":["profiles","scenes","profile_modules","monitor_config","core_config"]},
-{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true}]}}]},
+{"type":"work","feature":"data","title":"Deletes the profile","note":"Scenes, modules, messages and settings disappear with it.","tables":["profiles","scenes","profile_modules","display_config","core_config"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true,"createdAt":"2026-12-20T09:00:00Z"}]}}]},
 {"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/profile-delete","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
 {"type":"message","from":"data","note":"Always the complete layout of all profiles, including module passwords. That is why the gateway does not subscribe to it.","messages":[{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":1,"profileId":1,"label":"Celý den","fromCron":null,"toCron":null,"modules":[{"profileModuleId":1,"position":"top_left","sort":0}]}],"profileModules":[{"profileModuleId":1,"profileId":1,"moduleId":7,"moduleName":"clock","placement":"region","values":{}}]}}]},
 {"type":"message","from":"scenes","note":"Scenes prepared the files for the mirror. Core sees from the version that it should load them.","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":false}}]}
@@ -658,7 +670,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 ]}
 ]},
 {"id":"aimsg","title":"Message to the agent","when":"When a person sends a message in the AI workshop.","about":"The live text goes straight to the app. Only the finished answer is saved to the database.","onFailure":"When the agent ends with an error, the question stays saved and no answer is saved.","variants":[
-{"name":"","steps":[
+{"name":"success","steps":[
 {"type":"work","feature":"gateway","title":"Request from the app","note":"A message in conversation 3."},
 {"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/message","to":["ai_modules"],"data":{"sessionId":3,"message":"Add humidity"}}]},
 {"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-get","to":["data"],"data":{"requestId":"i2","sessionId":3}}]},
@@ -675,7 +687,20 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-update","to":["data"],"data":{"requestId":"i5","sessionId":3,"claudeSessionId":"…"}}]},
 {"type":"work","feature":"data","title":"Saves where the agent should continue next time","tables":["ai_module_sessions"]},
 {"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-session-update","to":["ai_modules"],"data":{"requestId":"i5","status":"done"}}]},
-{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"ai"}}]}
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"ai"}}]},
+{"type":"message","from":"ai_modules","note":"The answer is complete and saved.","messages":[{"topic":"smartmirror/ai_modules/stream/3","to":["gateway"],"data":{"type":"done"}}]}
+]},
+{"name":"the agent fails","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A message in conversation 3."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/message","to":["ai_modules"],"data":{"sessionId":3,"message":"Add humidity"}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-get","to":["data"],"data":{"requestId":"i2","sessionId":3}}]},
+{"type":"work","feature":"data","title":"Loads the conversation","tables":["ai_module_sessions","ai_module_messages"]},
+{"type":"message","from":"data","note":"From claudeSessionId the agent continues where it stopped.","messages":[{"topic":"smartmirror/data/result/ai-session-get","to":["ai_modules"],"data":{"requestId":"i2","status":"done","session":{"sessionId":3,"name":"MMM-Pocasi-doma","status":"draft","claudeSessionId":"…","messages":[]}}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-message-add","to":["data"],"data":{"requestId":"i3","sessionId":3,"role":"user","text":"Add humidity"}}]},
+{"type":"work","feature":"data","title":"Saves the message of the person","tables":["ai_module_messages"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-message-add","to":["ai_modules"],"data":{"requestId":"i3","status":"done"}}]},
+{"type":"work","feature":"ai_modules","title":"The agent ends with an error","note":"Details are in the log. No answer is saved."},
+{"type":"message","from":"ai_modules","note":"The app stops waiting. The question stays saved.","messages":[{"topic":"smartmirror/ai_modules/stream/3","to":["gateway"],"data":{"type":"error","error":"failed"}}]}
 ]}
 ]},
 {"id":"aifile","title":"Preview of a workshop module","when":"When the preview is open in the AI workshop.","about":"The app shows a demo of the module with sample data.","variants":[
@@ -756,7 +781,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"ai"}}]}
 ]}
 ]},
-{"id":"setup","title":"Set up a module by chat","when":"When a person chooses setup by chat while adding a module.","about":"The agent asks for the needed values instead of a form. The chat is not saved.","variants":[
+{"id":"setup","title":"Set up a module by chat","when":"When a person chooses setup by chat while adding a module.","about":"The agent asks for the needed values instead of a form. The chat is not saved. The gateway passes it only to the app that started it, because the values may contain passwords.","variants":[
 {"name":"","steps":[
 {"type":"work","feature":"gateway","title":"Request from the app","note":"Set up module 42 by chat."},
 {"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/setup-start","to":["ai_modules"],"data":{"chatId":"x1","moduleId":42}}]},
@@ -764,8 +789,10 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"work","feature":"data","title":"Loads the module","tables":["module_catalog","module_fields"]},
 {"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/catalog-get","to":["ai_modules"],"data":{"requestId":"i1","status":"done","moduleId":42,"moduleName":"MMM-Mail","fields":[{"key":"host","label":"IMAP host","required":true}]}}]},
 {"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/ai_modules/stream/setup/x1","to":["gateway"],"data":{"type":"text","text":"What is your mail server?"}}]},
+{"type":"message","from":"ai_modules","note":"The answer is complete.","messages":[{"topic":"smartmirror/ai_modules/stream/setup/x1","to":["gateway"],"data":{"type":"done"}}]},
 {"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/setup-message","to":["ai_modules"],"data":{"chatId":"x1","message":"imap.seznam.cz"}}]},
 {"type":"message","from":"ai_modules","note":"The app saves the values through the workflow Modules of a profile.","messages":[{"topic":"smartmirror/ai_modules/stream/setup/x1","to":["gateway"],"data":{"type":"config","values":{"host":"imap.seznam.cz"},"ready":true}}]},
+{"type":"message","from":"ai_modules","note":"The answer is complete.","messages":[{"topic":"smartmirror/ai_modules/stream/setup/x1","to":["gateway"],"data":{"type":"done"}}]},
 {"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/setup-end","to":["ai_modules"],"data":{"chatId":"x1"}}]}
 ]}
 ]}
@@ -815,7 +842,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"work","feature":"gateway","title":"Request from the app","note":"A person opened the camera screen."},
 {"type":"message","from":"gateway","note":"The gateway repeats this, otherwise the mode ends after 20 seconds.","messages":[{"topic":"smartmirror/camera/command/mode","to":["camera"],"data":{"mode":"learn"}}]},
 {"type":"message","from":"camera","note":"The camera now ignores whether somebody is at the mirror.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"learn","cameraOpen":true,"presenceDriven":false,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
-{"type":"message","from":"camera","note":"Whom it sees right now.","messages":[{"topic":"smartmirror/camera/event/recognition","to":["gateway","core"],"data":{"profileId":2}}]},
+{"type":"message","from":"camera","note":"Whom it sees right now. Core ignores it while the mirror is asleep.","messages":[{"topic":"smartmirror/camera/event/recognition","to":["gateway","core"],"data":{"profileId":2}}]},
 {"type":"message","from":"gateway","note":"The screen was closed.","messages":[{"topic":"smartmirror/camera/command/mode","to":["camera"],"data":{"mode":null}}]},
 {"type":"message","from":"camera","note":"Back to normal operation.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"idle","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]}
 ]}

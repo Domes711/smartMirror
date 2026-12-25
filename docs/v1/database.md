@@ -1,6 +1,6 @@
 # SmartMirror database schema v1
 
-This document is the specification of the new SmartMirror database and the work order for the agent who builds it. The database is one SQLite file with 20 tables, and only one feature, `data`, opens it.
+This document is the specification of the new SmartMirror database and the work order for the agent who builds it. The database is one SQLite file with 21 tables, and only one feature, `data`, opens it.
 
 **Status:** the schema design is frozen as v1. Nothing described here exists in the code yet. The code still runs on the old database, described in `backend/shared/db.py`.
 
@@ -26,7 +26,7 @@ Build the database layer of the new `data` feature next to the old code. The old
 
 ### Build
 
-Put everything in `backend/features/data/`. Follow the repository pattern: SQL is separate from business rules, and both are separate from the transport.
+Put everything in `backend/features/data/`. Follow the repository pattern: SQL is separate from business rules, and both are separate from the transport. The names of files and the structure of a feature are under *Structure of a feature* in `implementation.md`.
 
 | File | Contents |
 |---|---|
@@ -44,8 +44,8 @@ Suggested order: schema and `db.py`, then defaults and seed, then store and serv
 
 ### Database file
 
-- Use a new file, `backend/data/smartmirror-v1.db`. Add its path to `backend/shared/paths.py` with an environment variable to override it, as the other paths have.
-- Add the file and its `-shm` and `-wal` companions to `.gitignore`.
+- The file keeps its name, `smartmirror.db`, but moves to `backend/var/`. The old one stays in `backend/data/` until the old code is deleted. Add its path to `backend/shared/paths.py` with an environment variable to override it, as the other paths have.
+- `backend/var/` is already in `.gitignore`, including the `-shm` and `-wal` companions.
 - Record this schema as version 1 in `schema_migrations`. Later changes are new migrations. Never edit a released one.
 
 ### Do not do
@@ -71,7 +71,7 @@ Suggested order: schema and `db.py`, then defaults and seed, then store and serv
 | Names | Tables use `snake_case`, columns and setting keys use `camelCase`. |
 | Ids | `integer` ids are `INTEGER PRIMARY KEY AUTOINCREMENT`, so a number is never reused. |
 | boolean | Stored as `INTEGER`, 0 or 1. |
-| datetime | Stored as `TEXT` in UTC, `YYYY-MM-DD HH:MM:SS`, as `datetime('now')` returns it. |
+| datetime | Stored as `TEXT` in UTC, `YYYY-MM-DDTHH:MM:SSZ`, for example `2026-12-23T17:30:00Z`. The same text goes into messages, nothing is converted. In SQL it is `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`, never `datetime('now')`. |
 | Null | A text column marked "no" holds an empty string when there is no value. |
 | JSON | Stored as `TEXT` with valid JSON. |
 | Foreign keys | `PRAGMA foreign_keys = ON` must be set on every connection. |
@@ -83,8 +83,9 @@ Suggested order: schema and `db.py`, then defaults and seed, then store and serv
 
 ```mermaid
 erDiagram
-    profiles ||--o{ monitor_config : "profileId"
+    profiles ||--o{ display_config : "profileId"
     profiles ||--o{ core_config : "profileId"
+    profiles ||--o{ messages : "profileId"
     profiles ||--o{ scenes : "profileId"
     scenes ||--o{ scene_modules : "sceneId"
     profile_modules ||--o{ scene_modules : "profileModuleId"
@@ -100,8 +101,9 @@ erDiagram
 
 | Column | References | When the referenced row is deleted |
 |---|---|---|
-| `monitor_config.profileId` | `profiles.id` | The row is deleted too. |
+| `display_config.profileId` | `profiles.id` | The row is deleted too. |
 | `core_config.profileId` | `profiles.id` | The row is deleted too. |
+| `messages.profileId` | `profiles.id` | The row is deleted too. |
 | `scenes.profileId` | `profiles.id` | The row is deleted too. |
 | `scene_modules.sceneId` | `scenes.id` | The row is deleted too. |
 | `scene_modules.profileModuleId` | `profile_modules.id` | The row is deleted too. |
@@ -147,7 +149,7 @@ Detection zone, range, smoothing and ignored spots. One row is one setting.
 
 Keys: `zone`, `xOffset`, `invertX`, `enterFrames`, `maxRangeMm`, `minSpeed`, `alpha`, `deadbandMm`, `exclusions`.
 
-#### `monitor_config`
+#### `display_config`
 
 Brightness, contrast, colours and the delay before the monitor turns off. Each person can have their own. One row is one setting.
 
@@ -207,7 +209,7 @@ Audio output and volume. One row is one setting.
 | `key` | text | no | What is being set, for example volume. |
 | `value` | JSON | no | The value, for example 60. |
 
-The full list of keys is not defined yet. It will come with the `speaker` feature.
+Keys: `device`, `volume`.
 
 ### Profiles
 
@@ -224,6 +226,22 @@ People the mirror knows.
 
 - `isDefault`: exactly one profile is the default. The database prevents two, `service.py` prevents deleting the last one.
 - `name` is unique, so two people cannot be mixed up in the app.
+
+#### `messages`
+
+Messages waiting for a person or already shown to them on the mirror.
+
+| Column | Type | Null | Description |
+|---|---|---|---|
+| `id` (PK) | integer | no | Unique row number. |
+| `profileId` (FK) | integer | no | Who the message is for. |
+| `text` | text | no | What the message says. |
+| `durationS` | integer | no | How many seconds it stays on the mirror, counted from the first time it is shown. |
+| `createdAt` | datetime | no | When the row was created. |
+| `firstShownAt` | datetime | yes | When the mirror confirmed it was really shown for the first time. NULL while it is waiting. |
+
+- `text` must not be empty and `durationS` must be greater than 0.
+- A message that has run out stays in the table, so the app can show that the person saw it. Only the user deletes it.
 
 ### Scenes
 
@@ -414,11 +432,11 @@ Default values live in code, in `defaults.py`. The tables hold only what somebod
 
 A value is resolved in this order. The first one found wins:
 
-1. the row of the person, for `monitor_config` and `core_config`,
+1. the row of the person, for `display_config` and `core_config`,
 2. the row of the default profile, for the same two tables, or the only row for shared devices,
 3. the default in code.
 
-Resetting a device deletes its rows. For `monitor_config` and `core_config` it deletes only the rows of the given profile.
+Resetting a device deletes its rows. For `display_config` and `core_config` it deletes only the rows of the given profile.
 
 | Table | Defaults |
 |---|---|
@@ -426,11 +444,11 @@ Resetting a device deletes its rows. For `monitor_config` and `core_config` it d
 | `radar_config` | `zone` {"x":400,"y":1500}, `xOffset` 0, `invertX` false, `enterFrames` 3, `maxRangeMm` 6000, `minSpeed` 0, `alpha` 0.3, `deadbandMm` 60, `exclusions` [] |
 | `distance_config` | `warnCm` 30, `maxRangeCm` 400, `avgWindowMs` 1000, `absentAfterN` 3 |
 | `mic_config` | `device` "default", `satelliteName` "Smart Mirror", `wakeWord` "ok_nabu", `inputGain` 80 |
-| `monitor_config` | `brightnessDay` 80, `offDelayS` 30 |
+| `display_config` | `brightnessDay` 80, `offDelayS` 30 |
 | `core_config` | `dimTimeoutS` 30 |
-| `speaker_config` | None yet. Every key is refused until the `speaker` feature is designed. |
+| `speaker_config` | `device` "default", `volume` 60 |
 
-`contrast`, `red`, `green`, `blue`, `preset` and `mode` in `monitor_config` have no default. When nobody set them, leave them out of the result, so the monitor keeps its own value.
+`contrast`, `red`, `green`, `blue`, `preset` and `mode` in `display_config` have no default. When nobody set them, leave them out of the result, so the monitor keeps its own value.
 
 A key that is not in the list for its device is refused. `offDelayS` must be between 30 and 300.
 
@@ -450,11 +468,25 @@ The database cannot check these. They belong in `service.py`.
 
 `scene_modules.position` is one of `top_bar`, `top_left`, `top_center`, `top_right`, `upper_third`, `middle_center`, `lower_third`, `bottom_left`, `bottom_center`, `bottom_right`, `bottom_bar`.
 
+### Showing a message
+
+A message must really appear in front of the person. Sending it to the mirror is not enough.
+
+1. A new message waits with `firstShownAt` set to NULL. The countdown is not running, no matter how long it waits.
+2. A message is active when `firstShownAt` is NULL, or when `firstShownAt` plus `durationS` is still in the future.
+3. `data` sends the active messages only when the mirror shows the profile of the person (`core/state` has `mode` `user` and that `profileId`) and the monitor is on (`display/state` has `active` true).
+4. It sends the remaining time, not the full one. For a message that was never shown the remaining time is `durationS`.
+5. When the mirror confirms that the message is visible, `data` sets `firstShownAt`, but only if it is still NULL. A later confirmation never moves it.
+6. Without a confirmation nothing is written. The message stays waiting and is sent again the next time the person is at the mirror.
+7. The countdown keeps running when the person walks away. If they come back in time, the message is shown for the rest of it.
+
+Build the functions. Watching the topics and sending the messages belong to the MQTT task.
+
 ### Deleting a profile
 
 1. The default profile cannot be deleted.
 2. `data` asks the `camera` feature to delete the photos of the profile.
-3. After the camera confirms, `data` deletes the profile. Its scenes, modules and settings go with it.
+3. After the camera confirms, `data` deletes the profile. Its scenes, modules, messages and settings go with it.
 4. If the camera is offline, nothing is deleted.
 
 Build only step 1 and the deletion in step 3. The conversation with the camera belongs to the MQTT task.
@@ -479,6 +511,8 @@ This report must never delete anything. One wrong report would otherwise cost pe
 
 - A new module gets `source` `ai`. An existing one keeps its `source`.
 - Only the values that were sent are written. A store module that was edited must keep its name, `repoUrl` and author.
+- `installedAt` is set if it is NULL, because the module is already on disk.
+- If only `moduleName` and `sessionId` are sent, the conversation is connected to the module and nothing else changes. This happens when a store module is opened for editing for the first time.
 - If setting fields are sent, they replace the previous ones.
 - The answers of the agent never change the description of the conversation.
 
@@ -494,7 +528,7 @@ These are the functions of `service.py`. Each one returns plain data and raises 
 | `config-reset` | `device`, `profileId` | Deletes the rows, see [Default settings](#default-settings). | nothing |
 | none | `device`, `profileId` | Resolves the full configuration for `config/set`. | the settings |
 
-`device` is the name of the feature: `camera`, `radar`, `distance`, `mic`, `speaker`, `display` or `core`. Note that `display` is stored in `monitor_config`.
+`device` is the name of the feature: `camera`, `radar`, `distance`, `mic`, `speaker`, `display` or `core`.
 
 ### Profiles
 
@@ -504,6 +538,16 @@ These are the functions of `service.py`. Each one returns plain data and raises 
 | `profile-create` | `name` | Creates a profile. The name is trimmed and must not be empty or taken. | `profileId` |
 | `profile-update` | `profileId`, `name` | Renames it. | nothing |
 | `profile-delete` | `profileId` | Deletes it with everything that belongs to it. | nothing |
+
+### Messages
+
+| Topic | Input | What it does | Returns |
+|---|---|---|---|
+| `message-add` | `profileId`, `text`, `durationS` | Saves a waiting message. | `messageId` |
+| `message-list` | `profileId` | Lists all messages of the profile, the newest first. | `messages` |
+| `message-delete` | `messageId` | Deletes it. | nothing |
+| none | `profileId` | Finds the active messages, the oldest first, with the seconds that remain. | `messageId`, `profileId`, `message`, `remainingS` |
+| none | `messageId` | Records that the message was shown, see [Showing a message](#showing-a-message). | whether this was the first time |
 
 ### Scenes
 
@@ -529,7 +573,7 @@ How `scenes-save` works:
 | Topic | Input | What it does | Returns |
 |---|---|---|---|
 | `catalog-list` | `offset`, `limit`, `search`, `tag`, `installed` | One page of modules sorted by name, ignoring case. `search` looks in the name, both labels, both descriptions and tags. With `installed` true it returns only installed modules, including `custom` ones. Otherwise `custom` ones are left out. | `modules`, `total` |
-| `catalog-get` | `moduleId` | Everything about one module. `usedBy` lists the profiles that have it. | the module, `images`, `fields`, `usedBy` |
+| `catalog-get` | `moduleId` | Everything about one module. `usedBy` lists the profiles that have it. `sessionId` is its conversation in the AI workshop, or null. | the module, `sessionId`, `images`, `fields`, `usedBy` |
 | `catalog-save` | `moduleName`, `label`, `description`, `sessionId`, `fields` | Writes a module from the AI workshop, see the rules above. | `moduleId` |
 | `module-uninstall` | `moduleId`, `profileId` | Uninstalls it, see the rules above. | `moduleName` |
 | none | list of folder names | Copies the report of the `modules` feature into the catalog. | whether anything changed |
@@ -557,6 +601,7 @@ How `scenes-save` works:
 | `notFound` | The id does not exist or belongs to another profile. |
 | `nameTaken` | The profile or conversation name already exists. |
 | `defaultProfile` | Somebody tried to delete the default profile. |
+| `cameraOffline` | The photos of a profile cannot be deleted now. Used by the MQTT task. |
 | `moduleNotInstalled` | Somebody tried to add a module that is not installed. |
 | `moduleInUse` | The module cannot be uninstalled. Include `profileIds` of the other profiles that have it. |
 
@@ -590,14 +635,19 @@ Step 2 also runs on every later start, so a change of the list in code reaches t
 | `scene_instances` | `profile_modules` | The text id, for example `clock`, becomes a number. Remember the pairs for the next two rows. |
 | `scene_windows` | `scenes` | `from_cron` and `to_cron` keep their values. `window_name` is dropped, but use it as the label when the label is empty. |
 | `scene_window_entries` | `scene_modules` | `window_id` becomes `sceneId`, `instance_id` becomes `profileModuleId`. |
-| `scene_default_entries` | `scenes` and `scene_modules` | For each profile that has rows here, create one scene labelled `Výchozí` without times and put the modules in it. |
+| `scene_default_entries` | `scenes` and `scene_modules` | For each profile that has rows here, create one scene labelled `Výchozí` without times and put the modules in it. A profile without rows here gets no default scene, not even the default profile. The mirror is then empty when no other scene applies, and that is fine. |
 | `module_catalog` | `module_catalog` | Keep the ids. Set `installedAt` for every row whose `source` is not `community`, because the old table leaves it empty for `custom` modules. |
 | `module_fields`, `module_tags`, `module_images`, `module_screenshots` | same names | Keep ids and values, only the column names change. |
 | `ai_module_sessions` | `ai_module_sessions` | `scope` becomes `status`. |
 | `ai_module_messages` | `ai_module_messages` | Only the column names change. |
-| `*_config` | `*_config` | See below. |
+| `*_config` | `*_config` | `monitor_config` becomes `display_config`. See below. |
 | `camera_photos` | not copied | Photos belong to the camera. A later task renames the files. |
 | `module_install_jobs` | not copied | Only a history of finished installs. |
+| none | `messages` | New table, it starts empty. |
+
+### Times
+
+The old database stores times as `2026-12-23 17:30:00`, already in UTC. Write them as `2026-12-23T17:30:00Z`.
 
 ### Settings
 
@@ -619,7 +669,7 @@ This is the whole schema. It was run on SQLite and its columns, references and n
 -- Technical
 CREATE TABLE schema_migrations (
     version   INTEGER PRIMARY KEY,
-    appliedAt TEXT NOT NULL DEFAULT (datetime('now'))
+    appliedAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 CREATE TABLE module_install_jobs (
     id         TEXT PRIMARY KEY NOT NULL,
@@ -627,7 +677,7 @@ CREATE TABLE module_install_jobs (
     status     TEXT NOT NULL,
     phase      TEXT NOT NULL DEFAULT '',
     percent    INTEGER NOT NULL DEFAULT 0,
-    startedAt  TEXT NOT NULL DEFAULT (datetime('now')),
+    startedAt  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     finishedAt TEXT,
     error      TEXT
 );
@@ -637,9 +687,18 @@ CREATE TABLE profiles (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     name      TEXT NOT NULL UNIQUE CHECK (name <> ''),
     isDefault INTEGER NOT NULL DEFAULT 0 CHECK (isDefault IN (0, 1)),
-    createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+    createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 CREATE UNIQUE INDEX idx_profiles_one_default ON profiles(isDefault) WHERE isDefault = 1;
+CREATE TABLE messages (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    profileId    INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    text         TEXT NOT NULL CHECK (text <> ''),
+    durationS    INTEGER NOT NULL CHECK (durationS > 0),
+    createdAt    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    firstShownAt TEXT
+);
+CREATE INDEX idx_messages_profile ON messages(profileId);
 
 -- Devices, shared by everyone
 CREATE TABLE camera_config (
@@ -669,7 +728,7 @@ CREATE TABLE speaker_config (
 );
 
 -- Devices, per person
-CREATE TABLE monitor_config (
+CREATE TABLE display_config (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     profileId INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     key       TEXT NOT NULL,
@@ -691,14 +750,14 @@ CREATE TABLE ai_module_sessions (
     name            TEXT NOT NULL UNIQUE,
     description     TEXT NOT NULL DEFAULT '',
     claudeSessionId TEXT,
-    createdAt       TEXT NOT NULL DEFAULT (datetime('now'))
+    createdAt       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 CREATE TABLE ai_module_messages (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     sessionId INTEGER NOT NULL REFERENCES ai_module_sessions(id) ON DELETE CASCADE,
     role      TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'sys')),
     text      TEXT NOT NULL DEFAULT '',
-    createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+    createdAt TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 CREATE INDEX idx_ai_module_messages_session ON ai_module_messages(sessionId);
 
@@ -763,7 +822,7 @@ CREATE TABLE profile_modules (
     moduleId   INTEGER NOT NULL REFERENCES module_catalog(id) ON DELETE CASCADE,
     valuesJson TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(valuesJson)),
     placement  TEXT NOT NULL DEFAULT 'region' CHECK (placement IN ('region', 'overlay')),
-    createdAt  TEXT NOT NULL DEFAULT (datetime('now'))
+    createdAt  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 CREATE INDEX idx_profile_modules_profile ON profile_modules(profileId);
 CREATE INDEX idx_profile_modules_module ON profile_modules(moduleId);
@@ -790,21 +849,23 @@ CREATE INDEX idx_scene_modules_profile_module ON scene_modules(profileModuleId);
 
 ## Done when
 
-- [ ] A new empty database starts, has 20 tables and contains the default profile, the shipped modules and one scene with a clock.
+- [ ] A new empty database starts, has 21 tables and contains the default profile, the shipped modules and one scene with a clock.
 - [ ] Starting again changes nothing, and ids stay the same.
-- [ ] Deleting a profile removes its settings, modules and scenes, and nothing of anybody else. Its id is not used again.
+- [ ] Deleting a profile removes its settings, modules, scenes and messages, and nothing of anybody else. Its id is not used again.
 - [ ] The default profile cannot be deleted, and there can never be two.
 - [ ] A person without their own setting gets the value of the default profile, and without that the default in code.
 - [ ] A reset of one profile does not change another.
 - [ ] Saving scenes keeps the ids of existing scenes. When one scene in the input is wrong, nothing is saved.
 - [ ] One person can have the same module twice with different settings.
 - [ ] A scene cannot contain a module of another profile.
+- [ ] A message that waited for days still has its full time when it is first shown.
+- [ ] A second confirmation does not change `firstShownAt`, and a message that has run out is not active.
 - [ ] Uninstalling a module that another profile has is refused, returns `moduleInUse` and changes nothing.
 - [ ] A report from `modules` with an empty list deletes no settings and no scenes.
 - [ ] Saving an edited store module keeps its name and `repoUrl`.
 - [ ] Deleting a conversation removes its messages and keeps the module.
 - [ ] The conversion of a copy of the real database passes both checks, keeps all catalog rows and leaves the old file unchanged.
-- [ ] The old tests still pass, and the diff touches only `backend/features/data/`, `backend/shared/paths.py` and `.gitignore`.
+- [ ] The old tests still pass, and the diff touches only `backend/features/data/` and `backend/shared/paths.py`.
 
 Run the tests with `python3 -m pytest` in `backend/`. Every test must use its own temporary database, never the real one. The `sandbox` fixture in `backend/conftest.py` shows how.
 
@@ -812,7 +873,6 @@ Run the tests with `python3 -m pytest` in `backend/`. Every test must use its ow
 
 Do not decide these yourself. Build what is written above, and expect a change if the owner says otherwise.
 
-- **`monitor_config`** may be renamed to `display_config`, because it belongs to the `display` feature.
-- **`module_install_jobs`** may be dropped. Nothing writes to it in the new design, because the `modules` feature reports progress over MQTT. For now create the table and leave it empty.
+- **`module_install_jobs`** stays, as a log of installs and their errors. It is not decided how it gets filled: no workflow sends the installs to `data` yet. Decide it before step 10. Until then create the table and leave it empty.
 - **Uninstalling a `custom` module** is not decided. It would come back from the seed on the next start. Until then refuse it with `invalidInput`.
-- **`speaker_config`** has no keys yet, and it is not decided whether the volume is shared or personal.
+- **`speaker_config`**: it is not decided whether the volume is shared or personal. For now it is shared.

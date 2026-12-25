@@ -1,10 +1,10 @@
 # SmartMirror implementation guide v1
 
-This is the work order for the agent who builds the new communication between the parts of the mirror. It belongs together with `plan.md`, `database.md` and `smartmirror-workflow.html` in `docs/v1/`. Start with `plan.md`.
+This is the work order for the agent who builds the new communication between the parts of the mirror. It belongs together with `plan.md`, `database.md` and `workflows.html` in `docs/v1/`. Start with `plan.md`.
 
 ## What you are building
 
-Every part of the mirror talks through one MQTT broker with one set of topic rules, only one feature opens the database, and the app talks only to the gateway. The workflows in `smartmirror-workflow.html` are the contract. The code does not work this way yet.
+Every part of the mirror talks through one MQTT broker with one set of topic rules, only one feature opens the database, and the app talks only to the gateway. The workflows in `workflows.html` are the contract. The code does not work this way yet.
 
 | | Today | Target |
 |---|---|---|
@@ -19,7 +19,7 @@ Every part of the mirror talks through one MQTT broker with one set of topic rul
 ### Read first
 
 1. `docs/v1/database.md`: the schema, the rules and the functions of `data`. It must contain the table `messages`. If it does not, you have an old version, stop and ask for the new one.
-2. `docs/v1/smartmirror-workflow.html`: the workflows and the list of all topics.
+2. `docs/v1/workflows.html`: the workflows and the list of all topics.
 3. `CLAUDE.md` and `backend/README.md` for the conventions of the repository. Where they describe the old communication, this document wins.
 
 ### How to read the workflows
@@ -29,7 +29,7 @@ Every part of the mirror talks through one MQTT broker with one set of topic rul
 - The data are examples. Numbers and texts differ in reality, the keys and types do not.
 - Settings in the workflow **Data sends out the settings** are complete. `display` also has optional keys that are sent only when somebody set them, see `database.md`.
 - Step order matters inside one workflow, with one exception: in **Switching the mirror on** the features start in any order.
-- The same content is in `smartmirror-workflow.html` as JSON, in the element `<script id="workflow-data">`, one step per line. Read that instead of the page itself, and use it for tests instead of copying payloads by hand.
+- The same content is in `workflows.html` as JSON, in the element `<script id="workflow-data">`, one step per line. Read that instead of the page itself, and use it for tests instead of copying payloads by hand.
 
 ### Out of scope
 
@@ -63,9 +63,13 @@ Every part of the mirror talks through one MQTT broker with one set of topic rul
 | Renewal by the gateway | every 2 s | `gateway` |
 | Scene preview without a new message | 90 s | `core` |
 | Waiting for `core/result/module-load` | 15 s | `scenes` |
-| Waiting for any other result | 10 s, for a recording its length plus 10 s | whoever asked |
+| Waiting for a result, one feature from another | 10 s | whoever asked |
+| Waiting for a result, `gateway` | 15 s, for a recording its length plus 10 s | `gateway` |
+| Waiting for `ai_modules/result/install` | 5 min | `gateway` |
 | Dimming after leaving | `dimTimeoutS` | `core` |
 | Switching the monitor off after leaving | `offDelayS` | `display` |
+
+The gateway waits longer than the features do among themselves. Otherwise the app would get `timeout` instead of the real reason, for example `cameraOffline`.
 
 ## Shared code
 
@@ -101,7 +105,7 @@ raise BusError("moduleInUse", profileIds=[1])     # becomes the error result
 What it has to take care of:
 
 - **Threads.** The MQTT library calls handlers on its network thread. Never block it. Config, commands and other topics go to one queue per feature and are handled in the order they came. Results are matched on the network thread, so `request()` inside a handler does not wait for itself.
-- **Long work** such as training, installing, recording or the agent runs in its own thread, so the feature keeps answering. The result is sent when the work ends.
+- **Long work** such as training, installing, recording or the agent runs in its own thread, so the feature keeps answering. The result is sent when the work ends. The same applies to a command that has to wait for another feature, for example `profile-delete` waiting for the camera.
 - **A broken payload** is logged and ignored. It must never stop the feature.
 - **Logs** contain the topic and the `requestId`, never the payload. Payloads carry passwords and photos.
 
@@ -111,7 +115,7 @@ The same rules in JavaScript for `core`, using the `mqtt` package that `profile.
 
 ### Tests of the contract
 
-Add `backend/tests/test_contract.py`. It reads the JSON from `docs/v1/smartmirror-workflow.html` and checks that:
+Add `backend/tests/test_contract.py`. It reads the JSON from `docs/v1/workflows.html` and checks that:
 
 - every topic in the workflows exists in `topics.py` and the other way round,
 - the kinds that are retained match,
@@ -129,7 +133,32 @@ Add a fake broker for tests that keeps retained messages, matches `+` in subscri
 
 ## Features
 
-Every feature keeps the current split: `constants.py`, `service.py` with the rules, `mqtt.py` with the topics, `daemon.py` to start it. Rules must be testable without a broker.
+### Structure of a feature
+
+New and rewritten features have the same files and the same split as the current ones. `backend/features/display/` is the model.
+
+| File | Contents |
+|---|---|
+| `constants.py` | Fixed values such as pins, codes and limits. No logic. Topics are in `shared/topics.py`. |
+| `driver.py` | Only when the feature controls a device. Talks to the hardware and nothing else. |
+| other files | One job each, named after it, for example `combiner.py`, `codegen.py`, `install.py`. |
+| `service.py` | The rules. Knows nothing about MQTT or HTTP, so it can be tested without a broker. |
+| `mqtt.py` | Receives messages, calls `service.py` and sends the results. No rules. |
+| `http.py` | Only where HTTP stays. In v1 that is the live picture of `camera`. |
+| `daemon.py` | Starts the feature: logging, connecting the parts, a clean stop. No rules. |
+| `{feature}.service` | Template of the systemd unit with `__USER__`, `__GROUP__`, `__BACKEND_DIR__` and `__PYTHON__`. |
+| `setup.sh` | Installs the packages and the unit. Uses `shared/setup-lib.sh` and fills in the template with `sed`. |
+| `tests/test_*.py` | Tests next to the code they cover. |
+| `tools/` | Scripts run by hand. Not collected by pytest. |
+
+- **Calls go one way:** `daemon.py` → `mqtt.py` → `service.py` → `driver.py` and the other files. Never back.
+- **It starts** with `python3 -m features.{feature}.daemon`.
+- **No `__init__.py`** in `features/`.
+- **Hardware libraries** are imported inside functions, so the tests run on a Mac.
+- **Every file starts with a docstring** that says what belongs in it. Comments explain why, not what. Code, comments and output of scripts are in English.
+- **A missing file is fine** when the feature has nothing to put in it. Do not create empty ones.
+
+`radar`, `distance`, `scenes` and `presence` do not follow this fully yet: `radar` has its topics in `mqtt.py`, `radar` and `distance` have their rules in `daemon.py`, `scenes` starts from `service.py`, and `presence` has neither `mqtt.py` nor a unit file. Bring each one to this structure in the step that rewrites it. `config.py`, which reads settings from the database, disappears everywhere.
 
 ### `data` (new)
 
@@ -139,7 +168,7 @@ Every feature keeps the current split: `constants.py`, `service.py` with the rul
 - **On start** it subscribes and waits up to one second for the retained `core/state` and `modules/state`, then sends all settings. Without `core/state` it uses the default profile. Without `modules/state` it does not touch the catalog.
 - **`display/config/set` and `core/config/set`** follow the profile at the mirror. When `core/state` changes `profileId`, send both again. When only `mode` changes, send nothing. For `profileId` null use the default profile.
 - **`scenes/config/set`** always contains the scenes and modules of all profiles, but only modules that are installed.
-- **After a save** send the result first, then the new `config/set`, then `event/changed`. `module-uninstall` is the exception: send the new `scenes/config/set` before the result, so the mirror stops using the module before its folder is deleted.
+- **After a save** send the result first, then the new `config/set`, then `event/changed`. `module-uninstall` is the exception: send the new `scenes/config/set` before the result, so the mirror stops using the module before its folder is deleted. For `profile-delete` send the new `state/profiles` before the result, as in the workflow.
 - **Messages for people** follow the rules under *Showing a message* in `database.md`. Check for waiting messages when `core/state` or `display/state` changes and after `message-add`.
 - **Deleting a profile** asks the camera first. If `camera/online` is false or no answer comes, return `cameraOffline` and delete nothing.
 - **All writes** go through one thread.
@@ -166,6 +195,7 @@ Every feature keeps the current split: `constants.py`, `service.py` with the rul
 **Where:** `backend/features/display/`. `driver.py` with the monitor control stays.
 
 - `presence/state` true switches the monitor on. False starts the countdown `offDelayS`, a return in time cancels it.
+- `command/active` true with nobody at the mirror switches the monitor on and starts the countdown `offDelayS` right away. Somebody coming cancels it.
 - Settings that arrive while the monitor is off are remembered and applied when it switches on. A key that is missing is left alone.
 - After every change read the real values from the monitor and send them in `state`. When it is off, `state` is only `{"active":false}`. It starts as off.
 - The separate topics for brightness, contrast, colors and mode disappear. All of it goes through `data/command/config-save`.
@@ -226,6 +256,7 @@ Every feature keeps the current split: `constants.py`, `service.py` with the rul
 - `description` of a conversation is never overwritten by an answer of the agent.
 - `file-get` serves only files inside the working folder of that conversation. Resolve the path and compare it, do not search for `..`.
 - The setup chat stays in memory and may only read files.
+- **Every answer of the agent ends** with exactly one `{"type":"done"}` or `{"type":"error","error":"failed"}` on the same stream, in the workshop and in the setup chat. In the workshop `done` comes after the answer is saved.
 
 ### `core`
 
@@ -233,6 +264,8 @@ Every feature keeps the current split: `constants.py`, `service.py` with the rul
 
 - **States:** `asleep`, `scanning`, `user`, `dimming`. Send `core/state` on every change and on start.
 - `profileId` is a number everywhere. An unknown person gets the default profile. Its number is the `profileId` that `config/set` carries while nobody is at the mirror.
+- **`command/active` true with nobody at the mirror** shows the default profile and starts the countdown `dimTimeoutS` right away. The state stays `user`, so the picture is not dimmed, and then changes to `asleep`. Somebody coming cancels the countdown.
+- **`event/recognition` is ignored while `asleep`.** The camera sends it in dev mode too, and that must not wake the mirror.
 - **`scenes/state`:** load the files again when `layoutVersion` differs from the loaded one. Compare for equality only. If the shown profile no longer exists in the files, switch to the default one.
 - **`command/message`:** the confirmation must mean that the person could see it. Pass the message to the browser over the socket, let the browser answer after the message is drawn, and only then send the result `done`. If the shown profile is not the one in the command, the state is not `user`, or the browser does not answer within 5 seconds, send `notShown`. Hide the message after `remainingS`, on `message-hide` and when the profile changes.
 - **`module-load`** is today's hot load under a new name.
@@ -245,6 +278,8 @@ Every feature keeps the current split: `constants.py`, `service.py` with the rul
 
 - **It remembers** the last value of every `online`, `state` and `config` topic it subscribes to.
 - **It never subscribes to `scenes/config/set`**, because of the passwords inside.
+- **`ai_modules/stream/setup/{chatId}` goes only to the app that started the chat**, never to the other live connections, because the values may contain passwords. How the app says which live connection is its own is decided in step 20.
+- **Results go only to whoever asked**, never to `/api/live`.
 - **When a feature is offline**, refuse a command for it at once with `offline`.
 
 A proposal for the HTTP side. The app is not written yet, so names can still change:
@@ -307,7 +342,7 @@ The steps, their order and how each one is checked are in `plan.md`. Do one step
 - [ ] A message sent to somebody who is away appears when they come, and its countdown starts only then.
 - [ ] A deleted profile leaves no photos, no face data and no rows.
 - [ ] A module used by somebody else cannot be uninstalled.
-- [ ] Neither logs nor `/api/live` contain a password of a module.
+- [ ] Neither logs nor `/api/live` contain a password of a module. The only exception is a setup chat, and only for the app that started it.
 - [ ] Nobody can connect to the broker without a password.
 - [ ] Home Assistant can still show an answer through `mirror/display/set`.
 
@@ -334,7 +369,6 @@ The owner has seen the workflows, but did not confirm these points one by one. B
 - A crashed sensor counts as nobody at the mirror.
 - The countdown of a message keeps running when the person leaves.
 - A message stays in the database after it ran out, until somebody deletes it.
-- The settings `device` and `volume` of the speaker. `database.md` does not list them yet, so allow exactly these two with the defaults `default` and `60`.
 - Everything under *Shared code* and the HTTP side of the gateway.
 
 ## Open decisions
@@ -347,7 +381,6 @@ Do not decide these yourself. Build what is written here and in the workflows, a
 | `layoutVersion` may stay only in `scenes/state` | Keep it in both. It must change with every change of content and must not repeat after a restart, so `data` calculates it from the content instead of counting |
 | What the speaker plays, and whether the volume is shared | Only the settings, shared by everyone |
 | `core` may be renamed to `mirror` | Use `core` |
-| `monitor_config` may be renamed to `display_config` | Use `monitor_config` |
-| `module_install_jobs` may be dropped | Create the table and leave it empty |
+| How `module_install_jobs`, the log of installs and their errors, gets filled. Decide before step 10 | Create the table and leave it empty |
 | Whether `config/set` stays in the broker | It stays, all workflows count on it |
 | Uninstalling a module that ships with the project | Refuse it with `invalidInput` |

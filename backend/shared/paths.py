@@ -29,6 +29,10 @@ def _resolve(name: str):
     table = {
         "VAR_DIR": var,
         "DB_PATH": os.environ.get("MIRROR_DB") or os.path.join(data, "smartmirror.db"),
+        # The new database. Only features/data opens it; DB_PATH above is the
+        # old one and disappears with the old code. Same file name, so they
+        # must not share a folder.
+        "DATA_DB_PATH": os.environ.get("MIRROR_DATA_DB") or os.path.join(var, "smartmirror.db"),
 
         # camera
         "DATASET_DIR": os.environ.get("MIRROR_DATASET_DIR") or os.path.join(var, "dataset"),

@@ -6,7 +6,7 @@ The plan says **in what order** and **how to check it**. What exactly to build i
 
 | Document | What it is for |
 |---|---|
-| `smartmirror-workflow.html` | Who sends what to whom. This is the contract. |
+| `workflows.html` | Who sends what to whom. This is the contract. |
 | `implementation.md` | Rules for messages, shared code and what changes in every feature. |
 | `database.md` | Tables, rules and functions of the database. |
 
@@ -24,7 +24,8 @@ If two documents disagree, stop and ask. Do not pick one.
 6. **Do not improve things outside the step.** Write them down in the report.
 7. **When a document does not answer something, ask.** Do not invent topics, keys, tables or columns.
 8. **Never work on the real mirror or with the original database and photos** before step 23. Use copies.
-9. **No passwords in files that belong to the repository**, in logs or in the report.
+9. **Keep the structure of features.** New and rewritten features have the same files as the current ones, see *Structure of a feature* in `implementation.md`.
+10. **No passwords in files that belong to the repository**, in logs or in the report.
 
 ### Report after every step
 
@@ -87,7 +88,7 @@ Nothing has to be renamed later. **This step belongs to the owner.**
 
 **Do**
 
-- Decide the open questions listed under *Open decisions* in `implementation.md`. The names matter most: `what`, `core` and `monitor_config`.
+- Decide the open questions listed under *Open decisions* in `implementation.md`. The names matter most: `what`, `core` and `display_config`.
 - Put the current versions of all documents into `docs/v1/`. `database.md` must contain the table `messages`.
 - Create a branch for the new version. The mirror stays on `master` until step 23.
 - Back up `backend/data/smartmirror.db` with its `-wal` and `-shm` files, and the folder `backend/var/dataset`.
@@ -109,7 +110,6 @@ The new database file exists next to the old one and nothing uses it yet.
 - `backend/features/data/schema_v1.sql`, exactly as in `database.md`.
 - `db.py` with the connection, transactions and version of the schema.
 - The path of the new file in `backend/shared/paths.py`, with the environment variable `MIRROR_DATA_DB` to override it.
-- The new file and its companions in `.gitignore`.
 
 **Leave alone:** The old database, `backend/shared/db.py` and `backend/data/*.py`.
 
@@ -118,7 +118,7 @@ The new database file exists next to the old one and nothing uses it yet.
 - [ ] Run the tests: `cd backend && python3 -m pytest features/data -q`.
 - [ ] Create a database in a temporary folder and list its tables. There are 21, or the number `database.md` says after step 0.
 - [ ] Start it twice. The second start changes nothing.
-- [ ] `git status` shows only `features/data/`, `paths.py` and `.gitignore`.
+- [ ] `git status` shows only `features/data/` and `paths.py`.
 
 **Stop.** Report and wait for approval. The owner commits.
 
@@ -277,6 +277,7 @@ The first feature with a device.
 - [ ] Start `dev/v1.sh`. `display/state` says it is off.
 - [ ] Send `presence/state` with `true`. The monitor switches on and reports real values.
 - [ ] Send `false`. It switches off after `offDelayS`.
+- [ ] Send `display/command/active` with `true` while nobody is there. It switches on and after `offDelayS` off again.
 - [ ] Change the brightness through `data`. `display/state` shows the new value.
 
 **Stop.** Report and wait for approval. The owner commits.
@@ -443,6 +444,8 @@ The mirror follows presence and recognition.
 - [ ] Open the mirror in a browser and send the presence and recognition by hand. The state changes as in *Somebody comes to the mirror* and *The person leaves*.
 - [ ] Come back during dimming. The same person continues.
 - [ ] Send an unknown person. The default profile is shown.
+- [ ] Wake the mirror while nobody is there. It falls asleep after `dimTimeoutS`.
+- [ ] Send a recognition while it is asleep. Nothing happens.
 - [ ] Restart the broker. `core` reports its state again.
 
 **Stop.** Report and wait for approval. The owner commits.
@@ -527,6 +530,7 @@ The AI workshop works on the new messages.
 - [ ] Restart the feature in the middle and send another message. The agent remembers the conversation.
 - [ ] Edit a store module and install it. Its name and address in the catalog are unchanged.
 - [ ] Ask for a file outside the working folder. It is refused.
+- [ ] Make the agent fail. The stream ends with `error`.
 
 **Stop.** Report and wait for approval. The owner commits.
 
@@ -548,6 +552,7 @@ The app will have everything it needs.
 - [ ] Try dev mode without the password. It is refused.
 - [ ] Send a command that is not on the list. It is refused.
 - [ ] Add a password to a module and search for it in the live connection. It is not there.
+- [ ] Open two live connections and start a setup chat from one. The other one does not see it.
 
 **Stop.** Report and wait for approval. The owner commits.
 
