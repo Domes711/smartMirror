@@ -26,9 +26,10 @@ def get_by_name(name: str) -> dict | None:
     return _row(r) if r else None
 
 
-def create(name: str) -> int:
+def create(name: str, is_default: bool = False) -> int:
     return db.connect().execute(
-        "INSERT INTO profiles(name) VALUES (?)", (name,)).lastrowid
+        "INSERT INTO profiles(name, isDefault) VALUES (?, ?)",
+        (name, int(is_default))).lastrowid
 
 
 def rename(profile_id: int, name: str) -> None:

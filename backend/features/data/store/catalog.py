@@ -58,6 +58,14 @@ def get_by_name(module_name: str) -> dict | None:
     return dict(r) if r else None
 
 
+def unused_community() -> list[dict]:
+    """Store modules nobody has added or opened in the AI workshop."""
+    return [dict(r) for r in db.query(
+        "SELECT id, moduleName FROM module_catalog m WHERE source = 'community' "
+        "AND aiModuleSessionId IS NULL AND NOT EXISTS "
+        "(SELECT 1 FROM profile_modules pm WHERE pm.moduleId = m.id)")]
+
+
 def install_states() -> list[dict]:
     return [dict(r) for r in db.query(
         "SELECT id, moduleName, source, installedAt FROM module_catalog")]
@@ -103,14 +111,42 @@ def delete(module_id: int) -> None:
 
 
 def replace_fields(module_id: int, rows: list[dict]) -> None:
+    _replace("module_fields",
+             ("key", "labelCs", "labelEn", "required", "fieldType",
+              "placeholder", "help", "optionsJson", "sort"), module_id,
+             [(f["key"], f["labelCs"], f["labelEn"], int(f["required"]),
+               f["fieldType"], f["placeholder"], f["help"],
+               None if f["options"] is None
+               else json.dumps(f["options"], ensure_ascii=False, allow_nan=False),
+               i) for i, f in enumerate(rows)])
+
+
+def replace_tags(module_id: int, names: list[str]) -> None:
+    _replace("module_tags", ("tag",), module_id, [(n,) for n in sorted(set(names))])
+
+
+def replace_images(module_id: int, urls: list[str]) -> None:
+    _replace("module_images", ("url", "sort"), module_id,
+             [(url, i) for i, url in enumerate(urls)])
+
+
+def replace_screenshots(module_id: int, file_names: list[str]) -> None:
+    _replace("module_screenshots", ("assetPath", "sort"), module_id,
+             [(name, i) for i, name in enumerate(file_names)])
+
+
+def _replace(table: str, columns: tuple, module_id: int, rows: list[tuple]) -> None:
+    """Rows of one module, in the order of the last column. When nothing
+    changed, nothing is written, so a repeated start or import keeps the ids."""
+    names = ", ".join(columns)
+    current = [tuple(r) for r in db.query(
+        f"SELECT {names} FROM {table} WHERE moduleId = ? ORDER BY {columns[-1]}",
+        (module_id,))]
+    if current == rows:
+        return
     conn = db.connect()
-    conn.execute("DELETE FROM module_fields WHERE moduleId = ?", (module_id,))
+    conn.execute(f"DELETE FROM {table} WHERE moduleId = ?", (module_id,))
     conn.executemany(
-        "INSERT INTO module_fields(moduleId, key, labelCs, labelEn, required, "
-        "fieldType, placeholder, help, optionsJson, sort) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [(module_id, f["key"], f["labelCs"], f["labelEn"], int(f["required"]),
-          f["fieldType"], f["placeholder"], f["help"],
-          None if f["options"] is None
-          else json.dumps(f["options"], ensure_ascii=False, allow_nan=False), i)
-         for i, f in enumerate(rows)])
+        f"INSERT INTO {table}(moduleId, {names}) "
+        f"VALUES (?, {', '.join('?' * len(columns))})",
+        [(module_id, *row) for row in rows])
