@@ -194,6 +194,22 @@ def test_messages_are_handled_in_order_one_after_another(make, broker):
     assert seen == list(range(50))
 
 
+def test_call_soon_runs_on_the_thread_of_the_handlers(make, broker):
+    threads = []
+
+    def note(_settings=None):
+        threads.append(threading.current_thread())
+        raise RuntimeError      # must not stop the feature either
+    bus = make("radar")
+    bus.on_config(note)
+    bus.start()
+    bus.call_soon(note)
+    broker.publish(topics.config("radar"), {})
+    broker.settle()
+    assert len(threads) == 2 and threads[0] is threads[1]
+    assert threads[0] is not threading.current_thread()
+
+
 # --------------------------------------------------------------------------- #
 # commands and results
 # --------------------------------------------------------------------------- #

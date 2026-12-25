@@ -27,6 +27,15 @@ If two documents disagree, stop and ask. Do not pick one.
 9. **Keep the structure of features.** New and rewritten features have the same files as the current ones, see *Structure of a feature* in `implementation.md`.
 10. **No passwords in files that belong to the repository**, in logs or in the report.
 
+### Dev app
+
+`dev/frontend` is a page for trying out what is finished. It is rewritten in step 9 and gets a new panel in every step that has something to try.
+
+- It talks only to the new gateway, never to the broker, the same way as the real app will.
+- The step that adds a panel also adds the commands it needs to the list of the gateway.
+- It is a tool for development. Keep it simple, the real app is step 22.
+- Devices that a Mac does not have are pretended by the features themselves, with `MIRROR_FAKE_HARDWARE=1`. The page only controls them.
+
 ### Report after every step
 
 ```
@@ -289,11 +298,12 @@ The whole way works once: request, gateway, `data`, database, `display` and back
 **Do**
 
 - A new gateway with only `GET /api/live` and `POST /api/{feature}/{command}`.
-- The list of allowed commands contains only settings and profiles for now.
+- The list of allowed commands contains only settings and profiles for now. Later steps add theirs, see *Dev app*.
 - It listens on port 8100 during development.
 - Refuse a command at once when the feature is offline.
+- Rewrite `dev/frontend` for this gateway: the live messages, which features run, settings and profiles. Reuse its look. Start it from `dev/v1.sh`.
 
-**Leave alone:** The old gateway on port 8000.
+**Leave alone:** The old gateway on port 8000. The simulator of the old `dev/run.sh` stops working in this branch, that is expected.
 
 **Check**
 
@@ -302,6 +312,7 @@ The whole way works once: request, gateway, `data`, database, `display` and back
 - [ ] Stop `data` and try again. You get the error `offline` at once.
 - [ ] Start `data`. The live window shows it is back and saving works.
 - [ ] Watch the broker. The live window never shows `scenes/config/set`.
+- [ ] Do the same in the dev app: create a profile, change the brightness and see the monitor report it.
 
 This is a good moment to talk about the app. Its work can start now, because it is clear how it talks to the gateway.
 
@@ -318,6 +329,7 @@ This is a good moment to talk about the app. Its work can start now, because it 
 - Commands for scenes, modules of profiles, the catalog, conversations and messages for people.
 - The report of installed modules from `modules/state`.
 - Deleting a profile together with the camera. Use a pretend camera in the tests.
+- Dev app: deleting a profile, browsing the catalog and sending messages to people.
 
 **Leave alone:** Other features.
 
@@ -342,6 +354,7 @@ Sensors and the decision whether somebody is at the mirror.
 - Pretend sensors for development that can be told what to see.
 - Calibration of the radar saved through `data`.
 - Remove switching of the radar service from the camera.
+- Dev app: the pretend sensors (somebody comes, leaves), the live map of the radar, calibration.
 
 **Leave alone:** The rest of the camera.
 
@@ -365,6 +378,7 @@ The two smaller audio features.
 
 - Rewrite `mic`.
 - Create `speaker` with settings, state and nothing more.
+- Dev app: a test recording that can be played, and the volume.
 
 **Leave alone:** What the speaker plays.
 
@@ -387,6 +401,7 @@ The first half of the camera. On a Mac it uses the webcam.
 - Modes, recognition, the gesture, the state and settings.
 - The profile number instead of the name.
 - The dev mode that ends by itself after 20 seconds.
+- Dev app: the live picture, whom the camera sees and the gesture.
 
 **Leave alone:** Photos. They come in the next step.
 
@@ -411,6 +426,7 @@ The camera owns the photos and the old ones can be moved.
 - Deleting all photos of a profile.
 - A script that renames the old folders and photos, working on a copy.
 - Remove the HTTP routes of the camera except the live picture.
+- Dev app: adding, taking and deleting photos and training, so that a new face can be tried from start to end.
 
 **Leave alone:** The original folder with photos.
 
@@ -434,6 +450,7 @@ The mirror follows presence and recognition.
 - `MagicMirror/js/bus.js` with the same rules as in Python.
 - The states `asleep`, `scanning`, `user` and `dimming` with `profileId`.
 - Its own settings and the commands to wake up and go to sleep.
+- Dev app: the state of the mirror, waking it up and putting it to sleep.
 
 **Leave alone:** Loading of scenes. The mirror still shows the files it has.
 
@@ -458,6 +475,7 @@ The mirror shows what is in the database.
 
 - Rewrite `scenes` without a database.
 - Loading of new layouts, the live preview and adding a new module in `core`.
+- Dev app: scenes of a profile and the preview.
 
 **Check**
 
@@ -479,6 +497,7 @@ A message really appears before its countdown starts.
 
 - Showing and hiding of messages in `core`.
 - The confirmation that comes from the browser after the message is drawn.
+- Dev app: which messages are waiting and which were seen.
 
 **Check**
 
@@ -498,6 +517,7 @@ The store works on the new messages.
 **Do**
 
 - Rewrite `modules` without a database and without HTTP.
+- Dev app: installing and uninstalling with the progress.
 
 **Leave alone:** `ai_modules`.
 
@@ -520,6 +540,7 @@ The AI workshop works on the new messages.
 
 - Rewrite `ai_modules` with conversations in `data`.
 - Names adjusted at the beginning, packages, setting fields and loading of a new version.
+- Dev app: a conversation with the agent and the preview of the module.
 
 **Check**
 
@@ -541,7 +562,7 @@ The app will have everything it needs.
 
 **Do**
 
-- All commands, photos, pictures of modules, the preview of a module, the live camera picture.
+- What the earlier steps have not added yet: commands, photos, pictures of modules, the preview of a module, the live camera picture.
 - The password for dev mode and repeating of live data.
 - The limit for photos.
 
@@ -564,7 +585,7 @@ Starting and installing no longer needs anything old.
 **Do**
 
 - Make `dev/run.sh` start the new version, delete `dev/v1.sh`.
-- Adapt the simulator in `dev/frontend`.
+- Go through the dev app and remove what is no longer needed.
 - `setup.sh`, units for `data` and `speaker`, `deploy.sh`.
 - The broker with a password and its own user for Home Assistant.
 
@@ -573,7 +594,7 @@ Starting and installing no longer needs anything old.
 **Check**
 
 - [ ] Run `dev/run.sh` in a fresh copy of the repository. Everything starts.
-- [ ] Go through a whole day in the simulator: arrival, a message, leaving.
+- [ ] Go through a whole day in the dev app: arrival, a message, leaving.
 - [ ] Read the installation scripts before they run on the mirror for the first time.
 
 **Stop.** Report and wait for approval. The owner commits.

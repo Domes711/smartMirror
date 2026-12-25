@@ -9,6 +9,10 @@ import re
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 MAX_INT = 2 ** 63 - 1   # the largest number SQLite can store
 
+# How long to wait after the start for core/state from the broker. Without it
+# the settings are sent for the default profile and corrected later.
+START_WAIT_S = 1
+
 # --------------------------------------------------------------------------- #
 # scenes and modules
 # --------------------------------------------------------------------------- #

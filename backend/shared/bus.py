@@ -248,6 +248,12 @@ class Bus:
     # ----------------------------------------------------------------------- #
     # handling, on the thread of the feature
     # ----------------------------------------------------------------------- #
+    def call_soon(self, function, *args) -> None:
+        """Run on the thread of the feature, after what is already waiting.
+        For timers and for the start, so that they do not meet a handler."""
+        self._enqueue(lambda: self._guard(
+            f"{self.feature}.{getattr(function, '__name__', '?')}", function, *args))
+
     def _enqueue(self, job) -> None:
         self._begin()
         self._queue.put(job)
