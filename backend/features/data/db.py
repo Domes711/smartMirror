@@ -8,6 +8,7 @@ import logging
 import os
 import sqlite3
 import threading
+import time
 from contextlib import contextmanager
 
 from shared import paths
@@ -35,14 +36,27 @@ def connect() -> sqlite3.Connection:
     # implicitly by the sqlite3 module.
     conn = sqlite3.connect(path, timeout=15, isolation_level=None)
     conn.row_factory = sqlite3.Row
-    # First, so that switching to WAL already waits for a lock held by others.
     conn.execute("PRAGMA busy_timeout=15000")
-    conn.execute("PRAGMA journal_mode=WAL")
+    _switch_to_wal(conn)
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.create_function("fold", 1, str.casefold, deterministic=True)
     _local.conn = conn
     return conn
+
+
+def _switch_to_wal(conn: sqlite3.Connection) -> None:
+    """When several connections open a new database at once, SQLite refuses the
+    switch immediately and ignores busy_timeout, so the waiting is done here."""
+    deadline = time.monotonic() + 15
+    while True:
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            return
+        except sqlite3.OperationalError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.01)
 
 
 def close() -> None:
