@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartMirror workflow</title>
+<meta name="claude:search" content="All workflows of the SmartMirror backend: which features take part, which MQTT topics are sent, by whom, to whom and with what data. Includes the kinds of topics and a list of all of them.">
+<!-- For agents: all workflows, subscriptions and example payloads are JSON in <script id="workflow-data">, one step per line. -->
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#0c0e12,#f1f3f6);--mute:light-dark(#555b66,#a8afbb);--line:light-dark(#d5d8de,#333a45);--soft:light-dark(#f0f2f5,#181d25);--y:#ffb400;
+--online:light-dark(#00804a,#1fc47a);--config:light-dark(#a86200,#ffb400);--state:light-dark(#0a5cff,#6f9fff);--event:light-dark(#c2188b,#ff7ac6);--command:light-dark(#7a35f0,#b58cff);--result:light-dark(#0b7480,#38c6d4);--stream:light-dark(#d3221b,#ff6d65)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1280px;margin:auto;padding:clamp(20px,3vw,36px) max(16px,2.5vw) 0}main{padding-bottom:72px;padding-top:20px}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;font-weight:800;margin:0 0 10px;letter-spacing:-.02em}h2{font-size:clamp(26px,3.2vw,36px);line-height:1.12;font-weight:800;margin:0 0 8px;letter-spacing:-.01em}h3{font-size:18px;font-weight:800;margin:0}
+p{max-width:70ch;margin:0 0 10px}code{font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--state);outline-offset:2px}
+#f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px}#f input{flex:1 1 260px;max-width:380px;min-height:46px;padding:0 16px;border:2px solid var(--ink);border-radius:23px;background:var(--bg)}#f p{margin:0;color:var(--mute)}#f button{min-height:46px;border:0;background:none;text-decoration:underline;text-underline-offset:3px}
+#ov{border-collapse:separate;border-spacing:0;width:100%}#ov th{font-weight:600;text-align:left}
+#ov thead th{position:sticky;top:0;background:var(--bg);z-index:2;height:118px;vertical-align:bottom;padding:0 0 10px}#ov thead th button{writing-mode:vertical-rl;transform:rotate(180deg);border:0;background:none;font-weight:600;padding:9px 6px;border-radius:8px;margin:auto;display:block}#ov thead th button:hover,#ov thead th.hi button{background:var(--soft)}#ov thead th button[aria-pressed=true]{background:var(--y);color:#0c0e12}
+#ov .g th{padding:30px 0 10px;font-weight:800;font-size:21px;letter-spacing:-.01em}#ov .g:first-child th{padding-top:14px}#ov .g span{font-size:15px;font-weight:400;color:var(--mute);margin-left:10px;letter-spacing:0}
+#ov .r{cursor:pointer}#ov .r>*{background:var(--soft);border-bottom:2px solid var(--bg);transition:background .12s}#ov .r.a>:first-child{border-top-left-radius:14px}#ov .r.a>:last-child{border-top-right-radius:14px}#ov .r.z>:first-child{border-bottom-left-radius:14px}#ov .r.z>:last-child{border-bottom-right-radius:14px}
+#ov .r>.hi{background:color-mix(in srgb,var(--ink) 9%,var(--bg))}#ov .r:hover>*{background:color-mix(in srgb,var(--y) 30%,var(--bg))}
+#ov .r th{padding:0;width:32%}#ov .r th button{border:0;background:none;text-align:left;width:100%;min-height:46px;padding:8px 12px 8px 18px;font-weight:600;line-height:1.3}
+#ov td{text-align:center;padding:0;width:5.2%;vertical-align:middle}
+.cp{display:inline-flex;width:34px;height:18px;border-radius:9px;overflow:hidden;vertical-align:middle;gap:2px;background:var(--soft)}.cp u{flex:1;background:var(--k)}.rg{display:inline-block;width:12px;height:12px;border-radius:50%;border:2.5px solid var(--mute);vertical-align:middle}#ov .m{display:none}
+#lg{display:flex;flex-wrap:wrap;gap:8px 22px;margin:18px 0 4px;color:var(--mute);font-size:15px;align-items:center}#lg .cp,#lg .rg{margin-right:8px}
+#kd h2{margin-bottom:10px}
+#an{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:flex-start;margin:24px 0 8px}#an>div{padding:0 2px}#an code{display:block;font-size:clamp(17px,2.6vw,30px);font-weight:700;line-height:1.3;padding:4px 10px;border-radius:9px;background:var(--soft)}#an .k code{background:var(--command);color:light-dark(#fff,#0c0e12)}#an span{display:block;font-size:14.5px;color:var(--mute);padding:5px 10px 0;max-width:19ch;line-height:1.35}#an i{font-style:normal;font-size:clamp(17px,2.6vw,30px);line-height:1.3;padding-top:4px;color:var(--mute)}
+.kg{margin-top:40px}.kg h3{font-size:23px;margin-bottom:4px}.kg>p{margin-bottom:16px}
+.kr{display:grid;grid-template-columns:190px minmax(0,1fr) minmax(0,1fr);gap:6px 32px;padding:18px 22px 18px 0;background:var(--soft);margin-bottom:2px;align-items:start;overflow:hidden}.kr:first-of-type{border-radius:14px 14px 0 0}.kr:last-child{border-radius:0 0 14px 14px}
+.kr h4{margin:-18px 0;align-self:stretch;padding:18px 20px;background:var(--k);color:light-dark(#fff,#0c0e12);font:800 20px/1.3 ui-monospace,Menlo,monospace}.kr h4 span{display:block;font:600 14.5px/1.4 Figtree,system-ui,sans-serif;margin-top:4px}
+.kr p{margin:0 0 6px}.kr .fl{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-bottom:9px;font-weight:600}.kr .ex{border:0;background:none;padding:0;text-align:left;font:600 14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}.kr .ex:hover{text-decoration-color:currentColor}.kr pre{margin:4px 0 0;font:14px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mute)}
+/* detail */
+#dt{display:none}#dt h2:focus{outline:none}.one #dt{display:block}.one #ls{display:none}
+#nv{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}#nv button,.v button{min-height:44px;padding:0 17px;border:2px solid var(--line);border-radius:22px;background:none;font-weight:600}#nv button:first-child{background:var(--ink);color:var(--bg);border-color:var(--ink);margin-right:auto}#nv button:disabled{opacity:.35;cursor:default}
+.v{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}.v button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.u{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:16px 0 0}.u b{margin-right:5px;font-weight:600;color:var(--mute)}.pl{display:inline-block;border:2px solid var(--ink);border-radius:8px;padding:2px 11px;font-weight:800;background:var(--bg);line-height:1.45}
+#st{list-style:none;margin:26px 0 0;padding:0}#st>li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 14px;padding-bottom:26px;position:relative}#st>li::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}#st>li:last-child::before{display:none}
+.no{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;background:var(--ink);color:var(--bg);position:relative}.w .no{background:var(--bg);color:var(--mute);border:2px solid var(--line)}
+.wh{display:flex;flex-wrap:wrap;gap:6px 9px;align-items:center;min-height:34px}.br{display:inline-block;border-radius:8px;padding:3px 11px;background:var(--ink);color:var(--bg);font-weight:600;line-height:1.45}.wh .ar{font-weight:800;font-size:20px;line-height:1}
+.w p{margin:4px 0 0;color:var(--mute)}.w .pl{border-color:var(--line)}.tb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:14px;color:var(--mute)}.tb code{border:1px solid var(--line);border-radius:5px;padding:0 7px;color:var(--ink);font-size:13px}
+.ms{border-left:6px solid var(--k);background:var(--soft);border-radius:3px 12px 12px 3px;padding:12px 16px;margin-top:9px}
+.tp{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.tp button{border:0;background:none;padding:2px 0;text-align:left;font:700 clamp(15.5px,1.6vw,19px)/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}.tp button:hover{text-decoration:underline;text-underline-offset:3px}.tp em{font-style:normal;font-weight:600;font-size:14.5px;color:var(--k)}
+.js{margin-top:6px;font:14.5px/1.5 ui-monospace,Menlo,monospace}.js>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 24px;padding:1.5px 0}.js code{font:inherit;white-space:pre-wrap;padding-left:calc(var(--n)*18px)}.js b{color:var(--k)}.js span{font:14.5px/1.5 Figtree,system-ui,sans-serif;color:var(--mute)}
+details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}.nt{margin:4px 0 0;font-size:15.5px}
+.er{border-top:2px solid var(--ink);padding-top:14px;margin-top:6px}
+@media(max-width:820px){#ov thead,#ov td{display:none}#ov,#ov tbody,#ov tr,#ov th{display:block;width:100%!important}#ov .r.a>:first-child{border-radius:14px 14px 0 0}#ov .r.z>:first-child{border-radius:0 0 14px 14px}#ov .r.a.z>:first-child{border-radius:14px}#ov .m{display:block;font-weight:400;color:var(--mute);font-size:14.5px}#lg{display:none}.kr{grid-template-columns:minmax(0,1fr);padding:0 18px 16px}.kr h4{margin:0 -18px 8px;padding:12px 18px}}
+@media(max-width:620px){#st>li{grid-template-columns:minmax(0,1fr);gap:8px}#st>li::before{display:none}.js{font-size:13px}.js>div{grid-template-columns:minmax(0,1fr);padding:3px 0}.js code,.js span{padding-left:calc(var(--n)*11px)}.js span{font-size:13.5px}.ms{padding:10px 12px}#nv{gap:6px}#nv button{padding:0 10px;font-size:14.5px}}
+
+#tabs{display:flex;flex-wrap:wrap;gap:6px clamp(16px,3vw,30px);border-bottom:2px solid var(--line);margin-top:22px}#tabs a{padding:10px 0 9px;font-weight:600;font-size:18px;color:var(--mute);text-decoration:none;border-bottom:4px solid transparent;margin-bottom:-2px}#tabs a:hover{color:var(--ink)}#tabs a[aria-current=page]{color:var(--ink);border-color:var(--y)}
+[data-view]{display:none}[data-tab=workflows] [data-view=workflows],[data-tab=topics] [data-view=topics]{display:block}
+#at{margin-top:64px}#at h3{font:800 19px/1.3 ui-monospace,Menlo,monospace;margin:30px 0 8px}.tr{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) 96px;gap:4px 22px;padding:9px 14px;background:var(--soft);border-bottom:2px solid var(--bg);border-left:6px solid var(--k);align-items:baseline;font-size:15px}.tr button{border:0;background:none;padding:0;text-align:left;font:600 14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}.tr button:hover{text-decoration:underline}.tr code{font-size:13px;color:var(--mute)}.tr .c{color:var(--mute);text-align:right}.th{font-weight:600;color:var(--mute);background:none;border-left-color:transparent}
+@media(max-width:900px){.tr{grid-template-columns:minmax(0,1fr)}.tr .c{text-align:left}.th{display:none}}
+</style></head><body data-tab="workflows">
+<header><h1>SmartMirror workflow</h1><p>How the parts of the mirror talk to each other.</p><nav id="tabs" aria-label="Sections"><a href="#workflows">Workflows</a><a href="#topics">Topics</a></nav></header>
+<main><div data-view="workflows"><div id="ls"><p id="in"></p><div id="f"><input id="q" type="search" placeholder="Search workflow, topic or value" aria-label="Search workflow, topic or value"><p id="ct" aria-live="polite"></p><button id="cl" hidden>Clear filter</button></div>
+<div id="lg"></div><table id="ov"></table></div><div id="dt"></div></div>
+<div data-view="topics"><section id="kd"></section><section id="at"></section></div></main>
+<script type="application/json" id="workflow-data">
+{
+"retainedKinds":["online","config","state"],
+"subscriptions":{
+"data":["smartmirror/data/command/+","smartmirror/modules/state","smartmirror/core/state","smartmirror/camera/online","smartmirror/camera/result/photos-delete","smartmirror/core/result/message","smartmirror/display/state"],
+"gateway":["smartmirror/+/online","smartmirror/data/state/+","smartmirror/data/event/+","smartmirror/camera/config/set","smartmirror/radar/config/set","smartmirror/distance/config/set","smartmirror/mic/config/set","smartmirror/display/config/set","smartmirror/core/config/set","smartmirror/+/state","smartmirror/modules/state/install/+","smartmirror/ai_modules/stream/+","smartmirror/modules/result/+","smartmirror/ai_modules/result/+","smartmirror/data/result/config-save","smartmirror/data/result/config-reset","smartmirror/data/result/profile-create","smartmirror/data/result/profile-update","smartmirror/data/result/profile-delete","smartmirror/data/result/scenes-get","smartmirror/data/result/scenes-save","smartmirror/data/result/profile-module-add","smartmirror/data/result/profile-module-update","smartmirror/data/result/profile-module-remove","smartmirror/data/result/catalog-list","smartmirror/data/result/catalog-get","smartmirror/data/result/ai-session-list","smartmirror/data/result/ai-session-get","smartmirror/camera/state/+","smartmirror/+/stream","smartmirror/camera/event/+","smartmirror/camera/result/photo-put","smartmirror/camera/result/photo-capture","smartmirror/camera/result/photo-get","smartmirror/camera/result/photo-delete","smartmirror/mic/result/record","smartmirror/ai_modules/stream/setup/+","smartmirror/speaker/config/set","smartmirror/data/result/message-add","smartmirror/data/result/message-list","smartmirror/data/result/message-delete"],
+"camera":["smartmirror/camera/config/set","smartmirror/camera/command/+","smartmirror/presence/state"],
+"radar":["smartmirror/radar/config/set","smartmirror/radar/command/+","smartmirror/data/result/config-save"],
+"distance":["smartmirror/distance/config/set","smartmirror/distance/command/+"],
+"mic":["smartmirror/mic/config/set","smartmirror/mic/command/+"],
+"display":["smartmirror/display/config/set","smartmirror/display/command/+","smartmirror/presence/state"],
+"core":["smartmirror/core/config/set","smartmirror/core/command/+","smartmirror/scenes/state","smartmirror/presence/state","smartmirror/camera/event/recognition"],
+"scenes":["smartmirror/scenes/config/set","smartmirror/core/result/module-load"],
+"modules":["smartmirror/modules/command/+","smartmirror/data/result/catalog-get","smartmirror/data/result/module-uninstall"],
+"ai_modules":["smartmirror/ai_modules/command/+","smartmirror/data/result/catalog-get","smartmirror/data/result/catalog-save","smartmirror/data/result/ai-session-create","smartmirror/data/result/ai-session-get","smartmirror/data/result/ai-session-update","smartmirror/data/result/ai-session-delete","smartmirror/data/result/ai-message-add","smartmirror/core/result/module-reload"],
+"presence":["smartmirror/radar/state","smartmirror/distance/state","smartmirror/radar/online","smartmirror/distance/online"],
+"speaker":["smartmirror/speaker/config/set"]
+},
+"keys":{"online":"true runs, false crashed","profiles":"list of profiles","profileId":"profile number, null means nobody","name":"name","isDefault":"whether it is the default profile","rotation":"picture rotation in degrees","framerate":"frames per second","recognitionTolerance":"strictness of recognition, lower is stricter","zone":"area in front of the mirror in millimeters","maxRangeMm":"longest distance radar accepts","warnCm":"distance at which a person counts as near","maxRangeCm":"longest distance the sensor accepts","wakeWord":"word the assistant reacts to","inputGain":"microphone sensitivity","mode":"current mode","brightnessDay":"brightness in percent","offDelayS":"seconds after leaving until the monitor switches off","dimTimeoutS":"seconds after leaving until the mirror falls asleep","installed":"what is installed","layoutVersion":"identifies the layout, a different value means a new one","scenes":"list of scenes","profileModules":"modules added to profiles","sceneId":"scene number","label":"name the person sees","fromCron":"when the scene starts, null for the default one","toCron":"when the scene ends, null for the default one","modules":"list of modules","profileModuleId":"number of the module at one profile","position":"place on the mirror","sort":"order in the same place","moduleId":"module number in the catalog","moduleName":"name of the module and its folder","placement":"region is a normal place, overlay covers the mirror","values":"setting values, for modules they may include passwords","restarted":"whether the mirror was restarted for it","active":"switched on or off","brightness":"brightness","requestId":"request number, used to match the answer","device":"which device it is about, default is the default audio device","status":"how it ended or what state it is in","error":"what went wrong","photos":"list of photos","sceneIds":"numbers of the saved scenes in the same order","what":"what changed","offset":"how many modules to skip","limit":"how many to send","search":"text to look for","tag":"tag, empty means all","total":"how many there are in total","description":"description","image":"main picture","repoUrl":"where the module is downloaded from","sessionId":"conversation number in the AI workshop","images":"pictures of the module","fields":"fields the app builds the form from","usedBy":"which profiles have the module","required":"whether the field is required","markdown":"text of the description","baseUrl":"where pictures in the text are loaded from","phase":"what is being done","percent":"how much is done","profileIds":"profiles that use the module","sessions":"list of conversations","session":"one conversation","claudeSessionId":"where the agent should continue","messages":"list of messages","role":"who wrote the message","text":"text","message":"text","type":"kind of content","messageId":"message number","durationS":"seconds it should be visible, counted from the first showing","remainingS":"seconds that remain","firstShownAt":"when the person first saw it, null means waiting","volume":"volume in percent","resolutionWidth":"picture width","resolutionHeight":"picture height","saturation":"color saturation","sharpness":"sharpness","autoExposure":"whether the camera sets exposure itself","exposureTimeUs":"manual exposure in microseconds","exposureValue":"makes the picture lighter or darker","autoWhiteBalance":"whether the camera balances colors itself","awbMode":"color balance mode","analogueGain":"manual gain","noiseReduction":"noise reduction","invertX":"whether to swap left and right","enterFrames":"how many times in a row a person must be seen","minSpeed":"lowest speed radar accepts","alpha":"how much to smooth movement, lower is calmer","deadbandMm":"smaller movements are ignored","exclusions":"places to ignore","avgWindowMs":"time the average is taken from","absentAfterN":"measurements without a person that mean they left","satelliteName":"name of the mirror for the assistant","contrast":"contrast","red":"red in percent","green":"green in percent","blue":"blue in percent","cameraOpen":"whether the camera works","presenceDriven":"whether it follows somebody being at the mirror","fps":"real frames per second","detectedProfileId":"whom it sees right now","fingerCount":"how many fingers it sees right now","photoId":"photo number","createdAt":"when it was created","fingers":"number of fingers","present":"whether somebody is seen","targets":"each person as x, y in millimeters and speed","cm":"distance in centimeters","action":"what to calibrate","seconds":"how long to record","data":"the file itself","claudeCli":"whether the agent is installed","model":"model the agent uses","chatId":"chat number","ready":"whether everything required is filled in","file":"file name","path":"file in the working folder","layout":"modules and their places","scene":"label of the preview","time":"time of the scene","eyebrow":"text above the name","exit":"end of the preview","moduleConfig":"finished settings of the module","xOffset":"offset of the center in millimeters","tool":"what the agent is doing","host":"a field of this particular module"},
+"groups":[
+{"group":"Start and outages","workflows":[
+{"id":"boot","title":"Switching the mirror on","when":"When the mirror is switched on or restarted.","about":"Every feature reports that it runs and what state it is in. The order does not matter, the messages stay in the broker.","variants":[
+{"name":"","steps":[
+{"type":"message","from":"radar","note":"Sensors always start by seeing nobody.","messages":[{"topic":"smartmirror/radar/online","to":["gateway","presence"],"data":{"online":true}},{"topic":"smartmirror/radar/state","to":["gateway","presence"],"data":{"active":true,"present":false}}]},
+{"type":"message","from":"distance","messages":[{"topic":"smartmirror/distance/online","to":["gateway","presence"],"data":{"online":true}},{"topic":"smartmirror/distance/state","to":["gateway","presence"],"data":{"active":true,"present":false}}]},
+{"type":"message","from":"presence","note":"Nobody is at the mirror.","messages":[{"topic":"smartmirror/presence/online","to":["gateway"],"data":{"online":true}},{"topic":"smartmirror/presence/state","to":["gateway","camera","display","core"],"data":{"present":false}}]},
+{"type":"message","from":"display","note":"The monitor starts switched off.","messages":[{"topic":"smartmirror/display/online","to":["gateway"],"data":{"online":true}},{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":false}}]},
+{"type":"message","from":"camera","note":"The camera is waiting.","messages":[{"topic":"smartmirror/camera/online","to":["data","gateway"],"data":{"online":true}},{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"idle","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
+{"type":"message","from":"camera","note":"The photos the camera has.","messages":[{"topic":"smartmirror/camera/state/photos","to":["gateway"],"data":{"photos":[{"photoId":"k3f9x2","profileId":2,"createdAt":"2026-12-23T17:30:00Z"}]}}]},
+{"type":"message","from":"mic","messages":[{"topic":"smartmirror/mic/online","to":["gateway"],"data":{"online":true}},{"topic":"smartmirror/mic/state","to":["gateway"],"data":{"active":true}}]},
+{"type":"message","from":"speaker","note":"The speaker is ready to play.","messages":[{"topic":"smartmirror/speaker/online","to":["gateway"],"data":{"online":true}},{"topic":"smartmirror/speaker/state","to":["gateway"],"data":{"active":true,"volume":60}}]},
+{"type":"message","from":"modules","messages":[{"topic":"smartmirror/modules/online","to":["gateway"],"data":{"online":true}},{"topic":"smartmirror/modules/state","to":["data","gateway"],"data":{"installed":["clock","MMM-Mail"]}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/ai_modules/online","to":["gateway"],"data":{"online":true}},{"topic":"smartmirror/ai_modules/state","to":["gateway"],"data":{"claudeCli":true,"model":"claude-opus-4-8"}}]},
+{"type":"message","from":"core","note":"The mirror is asleep.","messages":[{"topic":"smartmirror/core/online","to":["gateway"],"data":{"online":true}},{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"asleep","profileId":null}}]},
+{"type":"message","from":"scenes","messages":[{"topic":"smartmirror/scenes/online","to":["gateway"],"data":{"online":true}}]},
+{"type":"message","from":"data","note":"Continues with the workflow Data sends out the settings.","messages":[{"topic":"smartmirror/data/online","to":["gateway"],"data":{"online":true}}]}
+]}
+]},
+{"id":"start","title":"Data sends out the settings","when":"When the mirror is switched on, after an update or after data crashed.","about":"After start, data sends everyone their settings. Nobody has to ask for them.","onFailure":"When the database cannot be opened, data does not send online true. The mirror then runs on what is in the broker.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"data","title":"Connects to the broker","note":"It leaves a last will there: when it crashes, the broker sends online false for it. Then it subscribes to the topics it reacts to."},
+{"type":"work","feature":"data","title":"Opens the database","note":"Runs missing schema changes. In an empty database it creates the default profile, the shipped modules and a scene with a clock.","tables":["schema_migrations","profiles","module_catalog","scenes"]},
+{"type":"message","from":"data","note":"From now on the gateway accepts requests that need the database.","messages":[{"topic":"smartmirror/data/online","to":["gateway"],"data":{"online":true}}]},
+{"type":"message","from":"data","note":"The app has the list of profiles as soon as it connects.","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true},{"profileId":2,"name":"Domesek","isDefault":false}]}}]},
+{"type":"message","from":"core","via":"retained","note":"Data learns who is at the mirror. If core is not running yet, nothing arrives and the default profile applies.","messages":[{"topic":"smartmirror/core/state","to":["data"],"data":{"mode":"asleep","profileId":null}}]},
+{"type":"message","from":"modules","via":"retained","note":"What is really on disk. If modules is not running yet, this arrives later.","messages":[{"topic":"smartmirror/modules/state","to":["data"],"data":{"installed":["clock","MMM-Mail"]}}]},
+{"type":"work","feature":"data","title":"Matches the catalog with the disk","note":"Records which modules are installed. Deletes nothing.","tables":["module_catalog"]},
+{"type":"message","from":"data","note":"Every feature gets only its own settings. Data fills in whatever nobody changed from the defaults in code. Presence, modules and ai_modules are not here, because they have nothing to set.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":1,"brightnessDay":80,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":1,"dimTimeoutS":30}},{"topic":"smartmirror/camera/config/set","to":["gateway","camera"],"data":{"rotation":180,"resolutionWidth":640,"resolutionHeight":480,"framerate":15,"recognitionTolerance":0.5,"brightness":0,"contrast":1,"saturation":1,"sharpness":1,"autoExposure":true,"exposureTimeUs":null,"exposureValue":0,"autoWhiteBalance":true,"awbMode":"Auto","analogueGain":null,"noiseReduction":"Fast"}},{"topic":"smartmirror/radar/config/set","to":["gateway","radar"],"data":{"zone":{"x":400,"y":1500},"xOffset":0,"invertX":false,"enterFrames":3,"maxRangeMm":6000,"minSpeed":0,"alpha":0.3,"deadbandMm":60,"exclusions":[]}},{"topic":"smartmirror/distance/config/set","to":["gateway","distance"],"data":{"warnCm":30,"maxRangeCm":400,"avgWindowMs":1000,"absentAfterN":3}},{"topic":"smartmirror/mic/config/set","to":["gateway","mic"],"data":{"device":"default","satelliteName":"Smart Mirror","wakeWord":"ok_nabu","inputGain":80}},{"topic":"smartmirror/speaker/config/set","to":["gateway","speaker"],"data":{"device":"default","volume":60}},{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":5,"profileId":2,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":12,"position":"top_left","sort":0}]}],"profileModules":[{"profileModuleId":12,"profileId":2,"moduleId":42,"moduleName":"MMM-Mail","placement":"region","values":{"host":"imap.seznam.cz"}}]}}]},
+{"type":"message","from":"scenes","note":"Scenes prepared the files for the mirror. Core sees from the version that it should load them.","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":false}}]}
+]}
+]},
+{"id":"late","title":"A feature starts later","when":"When one feature starts or restarts while the others are running.","about":"Data does nothing for this. The settings are waiting for the feature in the broker.","onFailure":"When the broker has no settings because data has not run yet, radar uses its defaults in code and waits for the settings.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"radar","title":"Radar started","note":"For example after a crash or a restart. It subscribes to its topics."},
+{"type":"message","from":"radar","messages":[{"topic":"smartmirror/radar/online","to":["gateway","presence"],"data":{"online":true}}]},
+{"type":"message","from":"data","via":"retained","note":"The last settings data sent. The broker remembers them.","messages":[{"topic":"smartmirror/radar/config/set","to":["radar"],"data":{"zone":{"x":400,"y":1500},"xOffset":0,"invertX":false,"enterFrames":3,"maxRangeMm":6000,"minSpeed":0,"alpha":0.3,"deadbandMm":60,"exclusions":[]}}]},
+{"type":"work","feature":"data","title":"Does nothing","note":"It does not even have to run."}
+]}
+]},
+{"id":"broker","title":"Broker restart","when":"When Mosquitto itself crashes or restarts.","about":"After a restart the broker knows nothing. The features have to send everything again.","onFailure":"While the broker is down, features cannot talk to each other. Nothing is queued, everything is sent again after reconnecting.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"broker","title":"The broker restarted","note":"It forgot the stored messages."},
+{"type":"work","feature":"data","title":"Data reconnects","note":"It leaves its last will again and subscribes."},
+{"type":"message","from":"data","note":"The same as after start.","messages":[{"topic":"smartmirror/data/online","to":["gateway"],"data":{"online":true}},{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true},{"profileId":2,"name":"Domesek","isDefault":false}]}}]},
+{"type":"message","from":"data","note":"Every feature gets only its own settings. Data fills in whatever nobody changed from the defaults in code. Presence, modules and ai_modules are not here, because they have nothing to set.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":2,"brightnessDay":60,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":2,"dimTimeoutS":30}},{"topic":"smartmirror/camera/config/set","to":["gateway","camera"],"data":{"rotation":180,"resolutionWidth":640,"resolutionHeight":480,"framerate":15,"recognitionTolerance":0.5,"brightness":0,"contrast":1,"saturation":1,"sharpness":1,"autoExposure":true,"exposureTimeUs":null,"exposureValue":0,"autoWhiteBalance":true,"awbMode":"Auto","analogueGain":null,"noiseReduction":"Fast"}},{"topic":"smartmirror/radar/config/set","to":["gateway","radar"],"data":{"zone":{"x":400,"y":1500},"xOffset":0,"invertX":false,"enterFrames":3,"maxRangeMm":6000,"minSpeed":0,"alpha":0.3,"deadbandMm":60,"exclusions":[]}},{"topic":"smartmirror/distance/config/set","to":["gateway","distance"],"data":{"warnCm":30,"maxRangeCm":400,"avgWindowMs":1000,"absentAfterN":3}},{"topic":"smartmirror/mic/config/set","to":["gateway","mic"],"data":{"device":"default","satelliteName":"Smart Mirror","wakeWord":"ok_nabu","inputGain":80}},{"topic":"smartmirror/speaker/config/set","to":["gateway","speaker"],"data":{"device":"default","volume":60}},{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":5,"profileId":2,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":12,"position":"top_left","sort":0}]}],"profileModules":[{"profileModuleId":12,"profileId":2,"moduleId":42,"moduleName":"MMM-Mail","placement":"region","values":{"host":"imap.seznam.cz"}}]}}]},
+{"type":"message","from":"scenes","note":"Scenes prepared the files for the mirror. Core sees from the version that it should load them.","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":false}}]}
+]}
+]},
+{"id":"down","title":"Data crashes","when":"When the data process ends or freezes.","about":"The mirror carries on with what it has. Only saving to and reading from the database does not work.","onFailure":"A change that was just being saved was either saved whole or not at all.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"data","title":"Data crashed","note":"It stopped responding to the broker."},
+{"type":"message","from":"data","via":"lastWill","note":"The last will data left with the broker when it connected. The broker sent it because data stopped responding.","messages":[{"topic":"smartmirror/data/online","to":["gateway"],"data":{"online":false}}]},
+{"type":"work","feature":"gateway","title":"Reports the outage to the app","note":"It refuses database requests immediately, without waiting for an answer."},
+{"type":"work","feature":"data","title":"The system starts data again","note":"Continues like Data sends out the settings."}
+]}
+]},
+{"id":"sensor","title":"A sensor crashes","when":"When radar or the distance sensor stops responding.","about":"Without one of the sensors it cannot be confirmed that somebody is at the mirror. It counts as nobody.","variants":[
+{"name":"","steps":[
+{"type":"message","from":"radar","via":"lastWill","note":"The last will radar left with the broker when it connected. The broker sent it because radar stopped responding.","messages":[{"topic":"smartmirror/radar/online","to":["gateway","presence"],"data":{"online":false}}]},
+{"type":"message","from":"presence","note":"After a while the mirror dims and falls asleep. It can still be woken from the app.","messages":[{"topic":"smartmirror/presence/state","to":["gateway","camera","display","core"],"data":{"present":false}}]}
+]}
+]}
+]},
+{"group":"At the mirror","workflows":[
+{"id":"arrive","title":"Somebody comes to the mirror","when":"When a person stands in front of the mirror.","variants":[
+{"name":"known person","steps":[
+{"type":"message","from":"radar","note":"Radar sees a person in front of the mirror.","messages":[{"topic":"smartmirror/radar/state","to":["gateway","presence"],"data":{"active":true,"present":true}}]},
+{"type":"message","from":"distance","note":"The distance sensor confirmed it.","messages":[{"topic":"smartmirror/distance/state","to":["gateway","presence"],"data":{"active":true,"present":true}}]},
+{"type":"message","from":"presence","note":"Both sensors agree, only now does the mirror wake up.","messages":[{"topic":"smartmirror/presence/state","to":["gateway","camera","display","core"],"data":{"present":true}}]},
+{"type":"message","from":"display","note":"The monitor switched on.","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":true,"brightness":80,"contrast":70,"red":100,"green":100,"blue":100}}]},
+{"type":"message","from":"core","note":"The mirror waits for the camera to recognize somebody.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"scanning","profileId":null}}]},
+{"type":"message","from":"camera","note":"The camera looks for a known face for 5 seconds.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"face","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
+{"type":"message","from":"camera","note":"The camera recognized Domesek.","messages":[{"topic":"smartmirror/camera/event/recognition","to":["gateway","core"],"data":{"profileId":2}}]},
+{"type":"message","from":"camera","note":"It does not have to search any more.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"idle","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
+{"type":"message","from":"core","note":"The mirror shows his scene.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":2}}]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["monitor_config","core_config"]},
+{"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":2,"brightnessDay":60,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":2,"dimTimeoutS":30}}]},
+{"type":"message","from":"display","note":"The real brightness of the monitor.","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":true,"brightness":60,"contrast":70,"red":100,"green":100,"blue":100}}]}
+]},
+{"name":"unknown person","steps":[
+{"type":"message","from":"radar","note":"Radar sees a person in front of the mirror.","messages":[{"topic":"smartmirror/radar/state","to":["gateway","presence"],"data":{"active":true,"present":true}}]},
+{"type":"message","from":"distance","note":"The distance sensor confirmed it.","messages":[{"topic":"smartmirror/distance/state","to":["gateway","presence"],"data":{"active":true,"present":true}}]},
+{"type":"message","from":"presence","note":"Both sensors agree, only now does the mirror wake up.","messages":[{"topic":"smartmirror/presence/state","to":["gateway","camera","display","core"],"data":{"present":true}}]},
+{"type":"message","from":"display","note":"The monitor switched on.","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":true,"brightness":80,"contrast":70,"red":100,"green":100,"blue":100}}]},
+{"type":"message","from":"core","note":"The mirror waits for the camera to recognize somebody.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"scanning","profileId":null}}]},
+{"type":"message","from":"camera","note":"The camera looks for a known face for 5 seconds.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"face","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
+{"type":"message","from":"camera","note":"It recognized nobody within 5 seconds.","messages":[{"topic":"smartmirror/camera/event/recognition","to":["gateway","core"],"data":{"profileId":null}}]},
+{"type":"message","from":"camera","note":"The camera now watches fingers. Two fingers start a new recognition.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"gesture","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
+{"type":"message","from":"core","note":"The default profile is shown.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":1}}]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["monitor_config","core_config"]},
+{"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":1,"brightnessDay":80,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":1,"dimTimeoutS":30}}]}
+]},
+{"name":"only one sensor sees somebody","steps":[
+{"type":"message","from":"radar","note":"Radar sees something, for example movement behind the wall.","messages":[{"topic":"smartmirror/radar/state","to":["gateway","presence"],"data":{"active":true,"present":true}}]},
+{"type":"work","feature":"presence","title":"Sends nothing","note":"The distance sensor did not confirm it, the mirror stays asleep."}
+]}
+]},
+{"id":"leave","title":"The person leaves","when":"When the person walks away from the mirror.","variants":[
+{"name":"left","steps":[
+{"type":"message","from":"distance","note":"It is enough that one sensor stops seeing the person.","messages":[{"topic":"smartmirror/distance/state","to":["gateway","presence"],"data":{"active":true,"present":false}}]},
+{"type":"message","from":"presence","note":"The monitor and the mirror start counting down, the camera stops searching.","messages":[{"topic":"smartmirror/presence/state","to":["gateway","camera","display","core"],"data":{"present":false}}]},
+{"type":"message","from":"camera","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"idle","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
+{"type":"message","from":"core","note":"The mirror dims and waits dimTimeoutS seconds.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"dimming","profileId":2}}]},
+{"type":"message","from":"display","note":"After offDelayS seconds the monitor switches off.","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":false}}]},
+{"type":"message","from":"core","note":"The mirror fell asleep.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"asleep","profileId":null}}]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["monitor_config","core_config"]},
+{"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":1,"brightnessDay":80,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":1,"dimTimeoutS":30}}]}
+]},
+{"name":"comes right back","steps":[
+{"type":"message","from":"distance","messages":[{"topic":"smartmirror/distance/state","to":["gateway","presence"],"data":{"active":true,"present":false}}]},
+{"type":"message","from":"presence","messages":[{"topic":"smartmirror/presence/state","to":["gateway","camera","display","core"],"data":{"present":false}}]},
+{"type":"message","from":"core","note":"The mirror dimmed.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"dimming","profileId":2}}]},
+{"type":"message","from":"distance","messages":[{"topic":"smartmirror/distance/state","to":["gateway","presence"],"data":{"active":true,"present":true}}]},
+{"type":"message","from":"presence","note":"They came back before the mirror fell asleep.","messages":[{"topic":"smartmirror/presence/state","to":["gateway","camera","display","core"],"data":{"present":true}}]},
+{"type":"message","from":"core","note":"The same profile continues, nothing has to be set again.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":2}}]},
+{"type":"message","from":"camera","note":"The camera checks again who it is.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"face","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]}
+]}
+]},
+{"id":"gesture","title":"Gesture: try to recognize again","when":"When the camera did not recognize the person and they show two fingers.","about":"Two fingers start a new face recognition. The camera decides this itself, nobody has to send it anything.","onFailure":"When the person leaves in the meantime, the camera stops searching as usual.","variants":[
+{"name":"recognized","steps":[
+{"type":"message","from":"camera","note":"A person the camera did not recognize showed two fingers.","messages":[{"topic":"smartmirror/camera/event/gesture","to":["gateway"],"data":{"fingers":2}}]},
+{"type":"message","from":"camera","note":"The camera looks for a known face for another 5 seconds.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"face","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
+{"type":"message","from":"camera","note":"This time it recognized Domesek.","messages":[{"topic":"smartmirror/camera/event/recognition","to":["gateway","core"],"data":{"profileId":2}}]},
+{"type":"message","from":"camera","note":"It does not have to search any more.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"idle","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
+{"type":"message","from":"core","note":"His scene is shown instead of the default profile.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":2}}]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["monitor_config","core_config"]},
+{"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":2,"brightnessDay":60,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":2,"dimTimeoutS":30}}]},
+{"type":"message","from":"display","note":"The real brightness of the monitor.","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":true,"brightness":60,"contrast":70,"red":100,"green":100,"blue":100}}]}
+]},
+{"name":"not recognized again","steps":[
+{"type":"message","from":"camera","note":"A person the camera did not recognize showed two fingers.","messages":[{"topic":"smartmirror/camera/event/gesture","to":["gateway"],"data":{"fingers":2}}]},
+{"type":"message","from":"camera","note":"The camera looks for a known face for another 5 seconds.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"face","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
+{"type":"message","from":"camera","note":"It recognized nobody in the next 5 seconds either.","messages":[{"topic":"smartmirror/camera/event/recognition","to":["gateway","core"],"data":{"profileId":null}}]},
+{"type":"work","feature":"core","title":"Changes nothing","note":"It already shows the default profile."},
+{"type":"message","from":"camera","note":"It watches fingers again. The next attempt starts when the person lowers the hand and shows two fingers again.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"gesture","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]}
+]},
+{"name":"other number of fingers","steps":[
+{"type":"message","from":"camera","note":"The camera sees three fingers.","messages":[{"topic":"smartmirror/camera/event/gesture","to":["gateway"],"data":{"fingers":3}}]},
+{"type":"work","feature":"camera","title":"Starts nothing","note":"Any number of fingers other than two does nothing for now."}
+]}
+]}
+]},
+{"group":"Control from the app","workflows":[
+{"id":"wake","title":"Wake the mirror and put it to sleep","when":"When a person taps wake or sleep in the app.","variants":[
+{"name":"wake","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Wake the mirror."},
+{"type":"message","from":"gateway","note":"Both the monitor and the picture switch on.","messages":[{"topic":"smartmirror/display/command/active","to":["display"],"data":{"active":true}},{"topic":"smartmirror/core/command/active","to":["core"],"data":{"active":true}}]},
+{"type":"message","from":"display","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":true,"brightness":80,"contrast":70,"red":100,"green":100,"blue":100}}]},
+{"type":"message","from":"core","note":"The default profile is shown.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":1}}]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["monitor_config","core_config"]},
+{"type":"message","from":"data","note":"Brightness and dim time for this profile.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":1,"brightnessDay":80,"offDelayS":30}},{"topic":"smartmirror/core/config/set","to":["gateway","core"],"data":{"profileId":1,"dimTimeoutS":30}}]}
+]},
+{"name":"sleep","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Put the mirror to sleep."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/core/command/active","to":["core"],"data":{"active":false}},{"topic":"smartmirror/display/command/active","to":["display"],"data":{"active":false}}]},
+{"type":"message","from":"core","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"asleep","profileId":null}}]},
+{"type":"message","from":"display","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":false}}]}
+]}
+]},
+{"id":"message","title":"Send a message to the mirror","when":"When a person sends a message in the app.","about":"The message is stored in the database and waits until the person really gets to see it. The countdown starts when they see it for the first time.","onFailure":"The message stays in the database until core confirms it is visible. It survives a restart of the whole mirror.","variants":[
+{"name":"not at the mirror","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A message for Domesek, visible for 10 minutes."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/message-add","to":["data"],"data":{"requestId":"a1","profileId":2,"text":"Hello","durationS":600}}]},
+{"type":"work","feature":"data","title":"Saves the message","tables":["messages"]},
+{"type":"message","from":"data","note":"The app knows the message is saved. Whether the person saw it, it learns later.","messages":[{"topic":"smartmirror/data/result/message-add","to":["gateway"],"data":{"requestId":"a1","status":"done","messageId":4}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"messages"}}]},
+{"type":"work","feature":"data","title":"The message waits","note":"According to core/state Domesek is not at the mirror. The countdown is not running."},
+{"type":"message","from":"core","note":"For example three hours later: the camera recognized Domesek and the mirror shows his profile.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":2}}]},
+{"type":"work","feature":"data","title":"Finds messages for Domesek","note":"Nobody has seen message 4 yet. The monitor is on, known from display/state.","tables":["messages"]},
+{"type":"message","from":"data","note":"Data calculates how many seconds it should still be visible.","messages":[{"topic":"smartmirror/core/command/message","to":["core"],"data":{"requestId":"v1","messageId":4,"profileId":2,"message":"Hello","remainingS":600}}]},
+{"type":"message","from":"core","note":"The message is drawn. Core confirms it when it is really visible, not right after receiving it.","messages":[{"topic":"smartmirror/core/result/message","to":["data"],"data":{"requestId":"v1","status":"done"}}]},
+{"type":"work","feature":"data","title":"Records when it was first shown","note":"The countdown of 600 seconds runs from now. Only the first showing counts.","tables":["messages"]},
+{"type":"message","from":"data","note":"The app shows that Domesek saw the message.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"messages"}}]},
+{"type":"work","feature":"core","title":"Hides the message after 600 seconds"}
+]},
+{"name":"at the mirror","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A message for Domesek, visible for 10 minutes."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/message-add","to":["data"],"data":{"requestId":"a1","profileId":2,"text":"Hello","durationS":600}}]},
+{"type":"work","feature":"data","title":"Saves the message","tables":["messages"]},
+{"type":"message","from":"data","note":"The app knows the message is saved. Whether the person saw it, it learns later.","messages":[{"topic":"smartmirror/data/result/message-add","to":["gateway"],"data":{"requestId":"a1","status":"done","messageId":4}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"messages"}}]},
+{"type":"work","feature":"data","title":"Finds messages for Domesek","note":"Domesek is standing at the mirror and the monitor is on.","tables":["messages"]},
+{"type":"message","from":"data","note":"Data calculates how many seconds it should still be visible.","messages":[{"topic":"smartmirror/core/command/message","to":["core"],"data":{"requestId":"v1","messageId":4,"profileId":2,"message":"Hello","remainingS":600}}]},
+{"type":"message","from":"core","note":"The message is on the mirror.","messages":[{"topic":"smartmirror/core/result/message","to":["data"],"data":{"requestId":"v1","status":"done"}}]},
+{"type":"work","feature":"data","title":"Records when it was first shown","note":"The countdown of 600 seconds runs from now.","tables":["messages"]},
+{"type":"message","from":"data","note":"The app shows that Domesek saw the message.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"messages"}}]}
+]},
+{"name":"leaves and comes back","steps":[
+{"type":"message","from":"core","note":"Domesek left after two minutes. The countdown keeps running.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"asleep","profileId":null}}]},
+{"type":"message","from":"core","note":"He came back a minute later.","messages":[{"topic":"smartmirror/core/state","to":["data","gateway"],"data":{"mode":"user","profileId":2}}]},
+{"type":"work","feature":"data","title":"Finds messages for Domesek","note":"He first saw message 4 180 seconds ago, 420 of the 600 remain.","tables":["messages"]},
+{"type":"message","from":"data","note":"Data calculates how many seconds it should still be visible.","messages":[{"topic":"smartmirror/core/command/message","to":["core"],"data":{"requestId":"v1","messageId":4,"profileId":2,"message":"Hello","remainingS":420}}]},
+{"type":"message","from":"core","note":"The message is visible again.","messages":[{"topic":"smartmirror/core/result/message","to":["data"],"data":{"requestId":"v1","status":"done"}}]},
+{"type":"work","feature":"data","title":"Does not change the time of the first showing","note":"The countdown does not start over. If he came back after 600 seconds, the message would not be shown any more."}
+]},
+{"name":"could not be shown","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A message for Domesek, visible for 10 minutes."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/message-add","to":["data"],"data":{"requestId":"a1","profileId":2,"text":"Hello","durationS":600}}]},
+{"type":"work","feature":"data","title":"Saves the message","tables":["messages"]},
+{"type":"message","from":"data","note":"The app knows the message is saved. Whether the person saw it, it learns later.","messages":[{"topic":"smartmirror/data/result/message-add","to":["gateway"],"data":{"requestId":"a1","status":"done","messageId":4}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"messages"}}]},
+{"type":"work","feature":"data","title":"Finds messages for Domesek","note":"Domesek is at the mirror.","tables":["messages"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/core/command/message","to":["core"],"data":{"requestId":"v1","messageId":4,"profileId":2,"message":"Hello","remainingS":600}}]},
+{"type":"message","from":"core","note":"Domesek left in the meantime or the message was not drawn.","messages":[{"topic":"smartmirror/core/result/message","to":["data"],"data":{"requestId":"v1","status":"error","error":"notShown"}}]},
+{"type":"work","feature":"data","title":"The message keeps waiting","note":"It writes nothing and tries again when Domesek comes back. The same happens when no confirmation arrives at all."}
+]}
+]},
+{"id":"messages","title":"List and delete messages","when":"When a person opens the sent messages in the app.","variants":[
+{"name":"list","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Messages for Domesek."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/message-list","to":["data"],"data":{"requestId":"a1","profileId":2}}]},
+{"type":"work","feature":"data","title":"Loads the messages of the profile","tables":["messages"]},
+{"type":"message","from":"data","note":"From firstShownAt the app shows either waiting or when Domesek saw it.","messages":[{"topic":"smartmirror/data/result/message-list","to":["gateway"],"data":{"requestId":"a1","status":"done","messages":[{"messageId":4,"profileId":2,"text":"Hello","durationS":600,"createdAt":"2026-12-23T17:30:00Z","firstShownAt":null}]}}]}
+]},
+{"name":"delete","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Delete message 4."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/message-delete","to":["data"],"data":{"requestId":"a1","messageId":4}}]},
+{"type":"work","feature":"data","title":"Deletes the message","tables":["messages"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/message-delete","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"Only when the message is on the mirror right now.","messages":[{"topic":"smartmirror/core/command/message-hide","to":["core"],"data":{"messageId":4}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"messages"}}]}
+]}
+]},
+{"id":"mic","title":"Microphone","when":"When a person controls or tests the microphone in the app.","variants":[
+{"name":"switch on and off","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Switch the assistant off."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/mic/command/active","to":["mic"],"data":{"active":false}}]},
+{"type":"message","from":"mic","note":"The assistant is not listening.","messages":[{"topic":"smartmirror/mic/state","to":["gateway"],"data":{"active":false}}]}
+]},
+{"name":"test recording","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Microphone test."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/mic/command/record","to":["mic"],"data":{"requestId":"a1","seconds":5}}]},
+{"type":"work","feature":"mic","title":"Records for 5 seconds","note":"The assistant does not listen in the meantime."},
+{"type":"message","from":"mic","note":"The app plays the recording.","messages":[{"topic":"smartmirror/mic/result/record","to":["gateway"],"data":{"requestId":"a1","status":"done","type":"audio/wav","data":"\u003cbase64>"}}]}
+]}
+]}
+]},
+{"group":"Settings","workflows":[
+{"id":"save","title":"Save a setting","when":"When a person moves a slider or saves a form in the app.","about":"Data saves only the changed values and sends the complete settings to the feature they belong to.","onFailure":"When no answer arrives, the gateway returns an error to the app after a while. The app shows the real value from state, not the value it sent.","variants":[
+{"name":"per profile","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Monitor brightness 60 for profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/config-save","to":["data"],"data":{"requestId":"a1","device":"display","profileId":2,"values":{"brightnessDay":60}}}]},
+{"type":"work","feature":"data","title":"Checks and saves","note":"Refuses an unknown key or a missing profile.","tables":["monitor_config"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-save","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"Sent because profile 2 is at the mirror right now.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":2,"brightnessDay":60,"offDelayS":30}}]},
+{"type":"message","from":"display","note":"Only now does the app know that the brightness really changed.","messages":[{"topic":"smartmirror/display/state","to":["data","gateway"],"data":{"active":true,"brightness":60}}]}
+]},
+{"name":"the profile is not at the mirror","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Monitor brightness 60 for profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/config-save","to":["data"],"data":{"requestId":"a1","device":"display","profileId":2,"values":{"brightnessDay":60}}}]},
+{"type":"work","feature":"data","title":"Checks and saves","tables":["monitor_config"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-save","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"work","feature":"data","title":"Sends nothing to display","note":"It sends it when the mirror shows profile 2."}
+]},
+{"name":"shared","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A longer radar range."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/config-save","to":["data"],"data":{"requestId":"a1","device":"radar","values":{"maxRangeMm":5000}}}]},
+{"type":"work","feature":"data","title":"Checks and saves","note":"Radar is shared, profileId is not sent.","tables":["radar_config"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-save","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"Radar uses it right away.","messages":[{"topic":"smartmirror/radar/config/set","to":["gateway","radar"],"data":{"zone":{"x":400,"y":1500},"xOffset":0,"invertX":false,"enterFrames":3,"maxRangeMm":5000,"minSpeed":0,"alpha":0.3,"deadbandMm":60,"exclusions":[]}}]}
+]},
+{"name":"error","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A value that cannot be saved."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/config-save","to":["data"],"data":{"requestId":"a1","device":"display","profileId":2,"values":{"offDelayS":5}}}]},
+{"type":"work","feature":"data","title":"Refuses it","note":"Allowed is 30 to 300 seconds. Nothing is saved."},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-save","to":["gateway"],"data":{"requestId":"a1","status":"error","error":"invalidInput"}}]}
+]}
+]},
+{"id":"reset","title":"Reset to defaults","when":"When a person taps Default settings in the app.","about":"Data deletes the saved values, so the defaults apply again.","onFailure":"An unknown device ends with the error invalidInput and nothing is deleted.","variants":[
+{"name":"per profile","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Back to the default picture for profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/config-reset","to":["data"],"data":{"requestId":"a1","device":"display","profileId":2}}]},
+{"type":"work","feature":"data","title":"Deletes the values of profile 2","note":"Other profiles are not affected.","tables":["monitor_config"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-reset","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"Only when profile 2 is at the mirror right now.","messages":[{"topic":"smartmirror/display/config/set","to":["gateway","display"],"data":{"profileId":2,"brightnessDay":80,"offDelayS":30}}]}
+]},
+{"name":"shared","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Back to the default radar calibration."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/config-reset","to":["data"],"data":{"requestId":"a1","device":"radar"}}]},
+{"type":"work","feature":"data","title":"Deletes all radar values","tables":["radar_config"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-reset","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"The values from code.","messages":[{"topic":"smartmirror/radar/config/set","to":["gateway","radar"],"data":{"zone":{"x":400,"y":1500},"xOffset":0,"invertX":false,"enterFrames":3,"maxRangeMm":6000,"minSpeed":0,"alpha":0.3,"deadbandMm":60,"exclusions":[]}}]}
+]}
+]}
+]},
+{"group":"Profiles","workflows":[
+{"id":"pcreate","title":"Create a profile","when":"When a person adds another user of the mirror.","onFailure":"A taken name ends with the error nameTaken.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A new profile Domesek."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/profile-create","to":["data"],"data":{"requestId":"a1","name":"Domesek"}}]},
+{"type":"work","feature":"data","title":"Saves the profile","note":"The name must not be empty or taken.","tables":["profiles"]},
+{"type":"message","from":"data","note":"The app gets the number of the new profile and can start taking photos.","messages":[{"topic":"smartmirror/data/result/profile-create","to":["gateway"],"data":{"requestId":"a1","status":"done","profileId":2}}]},
+{"type":"message","from":"data","note":"The new list for all apps.","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true},{"profileId":2,"name":"Domesek","isDefault":false}]}}]}
+]}
+]},
+{"id":"pupdate","title":"Rename a profile","when":"When a person changes the name in the app.","about":"The name is for display only. Photos, scenes and settings do not change.","onFailure":"A profile that does not exist ends with the error notFound, a taken name with nameTaken.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Profile 2 should be called Dominik."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/profile-update","to":["data"],"data":{"requestId":"a1","profileId":2,"name":"Dominik"}}]},
+{"type":"work","feature":"data","title":"Changes the name","tables":["profiles"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/profile-update","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"The new list for all apps.","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true},{"profileId":2,"name":"Dominik","isDefault":false}]}}]}
+]}
+]},
+{"id":"pdelete","title":"Delete a profile","when":"When a person deletes a user in the app.","about":"First the photos in the camera, then the profile in the database. No photos of a person who no longer exists are left behind.","onFailure":"When the photos are gone but data crashes in the meantime, the profile stays without photos and the deletion can be started again.","variants":[
+{"name":"success","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Delete profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/profile-delete","to":["data"],"data":{"requestId":"a1","profileId":2}}]},
+{"type":"work","feature":"data","title":"Checks the profile","note":"The default profile cannot be deleted. Data knows from camera/online that the camera is running.","tables":["profiles"]},
+{"type":"message","from":"data","note":"Data uses its own requestId for the camera.","messages":[{"topic":"smartmirror/camera/command/photos-delete","to":["camera"],"data":{"requestId":"d7","profileId":2}}]},
+{"type":"work","feature":"camera","title":"Deletes the photos of profile 2"},
+{"type":"message","from":"camera","note":"The new list of photos.","messages":[{"topic":"smartmirror/camera/state/photos","to":["gateway"],"data":{"photos":[]}}]},
+{"type":"message","from":"camera","note":"Only now may it be deleted from the database.","messages":[{"topic":"smartmirror/camera/result/photos-delete","to":["data"],"data":{"requestId":"d7","status":"done"}}]},
+{"type":"work","feature":"data","title":"Deletes the profile","note":"Scenes, modules, messages and settings disappear with it.","tables":["profiles","scenes","profile_modules","monitor_config","core_config"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/state/profiles","to":["gateway"],"data":{"profiles":[{"profileId":1,"name":"Výchozí","isDefault":true}]}}]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/profile-delete","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"Always the complete layout of all profiles, including module passwords. That is why the gateway does not subscribe to it.","messages":[{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":1,"profileId":1,"label":"Celý den","fromCron":null,"toCron":null,"modules":[{"profileModuleId":1,"position":"top_left","sort":0}]}],"profileModules":[{"profileModuleId":1,"profileId":1,"moduleId":7,"moduleName":"clock","placement":"region","values":{}}]}}]},
+{"type":"message","from":"scenes","note":"Scenes prepared the files for the mirror. Core sees from the version that it should load them.","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":false}}]}
+]},
+{"name":"the camera is not running","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Delete profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/profile-delete","to":["data"],"data":{"requestId":"a1","profileId":2}}]},
+{"type":"work","feature":"data","title":"Deletes nothing","note":"Data knows from camera/online that the camera is not running. It ends the same way when the camera runs but does not answer."},
+{"type":"message","from":"data","note":"The app tells the person to try again later.","messages":[{"topic":"smartmirror/data/result/profile-delete","to":["gateway"],"data":{"requestId":"a1","status":"error","error":"cameraOffline"}}]}
+]},
+{"name":"default profile","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Delete profile 1."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/profile-delete","to":["data"],"data":{"requestId":"a1","profileId":1}}]},
+{"type":"work","feature":"data","title":"Refuses it","note":"The default profile must always exist.","tables":["profiles"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/profile-delete","to":["gateway"],"data":{"requestId":"a1","status":"error","error":"defaultProfile"}}]}
+]}
+]}
+]},
+{"group":"Photos and recognition","workflows":[
+{"id":"photo","title":"Add a photo","when":"When a person adds a photo to a profile.","about":"Only the camera has the photos, they are not in the database.","variants":[
+{"name":"from the phone","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A photo from the phone for profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/camera/command/photo-put","to":["camera"],"data":{"requestId":"a1","profileId":2,"data":"\u003cbase64>"}}]},
+{"type":"work","feature":"camera","title":"Saves the photo","note":"File dataset/2/k3f9x2.jpg."},
+{"type":"message","from":"camera","messages":[{"topic":"smartmirror/camera/result/photo-put","to":["gateway"],"data":{"requestId":"a1","status":"done","photoId":"k3f9x2"}}]},
+{"type":"message","from":"camera","note":"The new list of photos.","messages":[{"topic":"smartmirror/camera/state/photos","to":["gateway"],"data":{"photos":[{"photoId":"k3f9x2","profileId":2,"createdAt":"2026-12-23T17:30:00Z"}]}}]}
+]},
+{"name":"with the mirror camera","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Take a photo of the person at the mirror."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/camera/command/photo-capture","to":["camera"],"data":{"requestId":"a1","profileId":2}}]},
+{"type":"work","feature":"camera","title":"Takes and saves the photo","note":"File dataset/2/k3f9x2.jpg."},
+{"type":"message","from":"camera","messages":[{"topic":"smartmirror/camera/result/photo-capture","to":["gateway"],"data":{"requestId":"a1","status":"done","photoId":"k3f9x2"}}]},
+{"type":"message","from":"camera","note":"The new list of photos.","messages":[{"topic":"smartmirror/camera/state/photos","to":["gateway"],"data":{"photos":[{"photoId":"k3f9x2","profileId":2,"createdAt":"2026-12-23T17:30:00Z"}]}}]}
+]}
+]},
+{"id":"train","title":"Learn a face","when":"When a profile has new photos.","about":"Started once the photos are added.","variants":[
+{"name":"success","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Learn profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/camera/command/train","to":["camera"],"data":{"profileId":2}}]},
+{"type":"message","from":"camera","note":"The app shows the progress.","messages":[{"topic":"smartmirror/camera/state/training","to":["gateway"],"data":{"status":"running"}}]},
+{"type":"work","feature":"camera","title":"Processes the photos"},
+{"type":"message","from":"camera","note":"The camera now recognizes the profile.","messages":[{"topic":"smartmirror/camera/state/training","to":["gateway"],"data":{"status":"done"}}]}
+]},
+{"name":"error","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Learn profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/camera/command/train","to":["camera"],"data":{"profileId":2}}]},
+{"type":"message","from":"camera","note":"For example no face is visible in the photos.","messages":[{"topic":"smartmirror/camera/state/training","to":["gateway"],"data":{"status":"error","error":"…"}}]}
+]}
+]},
+{"id":"photos","title":"View and delete a photo","when":"When a person browses the photos of a profile in the app.","variants":[
+{"name":"view","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A person opened a photo."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/camera/command/photo-get","to":["camera"],"data":{"requestId":"a1","photoId":"k3f9x2"}}]},
+{"type":"message","from":"camera","messages":[{"topic":"smartmirror/camera/result/photo-get","to":["gateway"],"data":{"requestId":"a1","status":"done","type":"image/jpeg","data":"\u003cbase64>"}}]}
+]},
+{"name":"delete","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Delete a photo."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/camera/command/photo-delete","to":["camera"],"data":{"requestId":"a1","photoId":"k3f9x2"}}]},
+{"type":"work","feature":"camera","title":"Deletes the file"},
+{"type":"message","from":"camera","messages":[{"topic":"smartmirror/camera/result/photo-delete","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"camera","note":"The new list of photos.","messages":[{"topic":"smartmirror/camera/state/photos","to":["gateway"],"data":{"photos":[]}}]}
+]}
+]}
+]},
+{"group":"Scenes","workflows":[
+{"id":"sget","title":"Open the scene editor","when":"When a person opens the scene editor.","about":"The app asks for the data only when it needs it. Nothing is sent in advance.","onFailure":"An unknown profile ends with the error notFound.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A person opened the scenes of profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/scenes-get","to":["data"],"data":{"requestId":"a1","profileId":2}}]},
+{"type":"work","feature":"data","title":"Loads the scenes and modules of the profile","tables":["scenes","scene_modules","profile_modules"]},
+{"type":"message","from":"data","note":"The filled in module settings arrive too, so they can be edited.","messages":[{"topic":"smartmirror/data/result/scenes-get","to":["gateway"],"data":{"requestId":"a1","status":"done","scenes":[{"sceneId":5,"profileId":2,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":12,"position":"top_left","sort":0}]}],"profileModules":[{"profileModuleId":12,"profileId":2,"moduleId":42,"moduleName":"MMM-Mail","placement":"region","values":{"host":"imap.seznam.cz"}}]}}]}
+]}
+]},
+{"id":"preview","title":"Live scene preview","when":"When a person moves modules in the scene editor.","about":"While editing, the layout is visible on the mirror right away. Nothing is saved.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A person moved a module in the editor."},
+{"type":"message","from":"gateway","note":"Sent after every change.","messages":[{"topic":"smartmirror/core/command/preview","to":["core"],"data":{"layout":[{"profileModuleId":12,"position":"top_left"}],"scene":{"name":"Morning","time":"06:00–09:00","eyebrow":"EDITING SCENE"}}}]},
+{"type":"message","from":"gateway","note":"The editor was closed. If this message never arrived, the preview would end by itself after a while.","messages":[{"topic":"smartmirror/core/command/preview","to":["core"],"data":{"exit":true}}]}
+]}
+]},
+{"id":"ssave","title":"Save scenes","when":"When a person taps Save in the editor.","about":"Saving also applies the change. The mirror changes right away.","onFailure":"When scenes is not running, the layout waits in the broker and is used once it starts.","variants":[
+{"name":"success","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A new layout of profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/scenes-save","to":["data"],"data":{"requestId":"a1","profileId":2,"scenes":[{"sceneId":5,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":12,"position":"top_left","sort":0}]}]}}]},
+{"type":"work","feature":"data","title":"Saves all scenes of the profile at once","note":"A scene with a number is updated, one without is created, a missing one is deleted.","tables":["scenes","scene_modules"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/scenes-save","to":["gateway"],"data":{"requestId":"a1","status":"done","sceneIds":[5]}}]},
+{"type":"message","from":"data","note":"Always the complete layout of all profiles, including module passwords. That is why the gateway does not subscribe to it.","messages":[{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":5,"profileId":2,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":12,"position":"top_left","sort":0}]}],"profileModules":[{"profileModuleId":12,"profileId":2,"moduleId":42,"moduleName":"MMM-Mail","placement":"region","values":{"host":"imap.seznam.cz"}}]}}]},
+{"type":"message","from":"scenes","note":"Scenes prepared the files for the mirror. Core sees from the version that it should load them.","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":false}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"scenes"}}]}
+]},
+{"name":"with a new module","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A new layout of profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/scenes-save","to":["data"],"data":{"requestId":"a1","profileId":2,"scenes":[{"sceneId":5,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":12,"position":"top_left","sort":0}]}]}}]},
+{"type":"work","feature":"data","title":"Saves all scenes of the profile at once","note":"A scene with a number is updated, one without is created, a missing one is deleted.","tables":["scenes","scene_modules"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/scenes-save","to":["gateway"],"data":{"requestId":"a1","status":"done","sceneIds":[5]}}]},
+{"type":"message","from":"data","note":"Always the complete layout of all profiles, including module passwords. That is why the gateway does not subscribe to it.","messages":[{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":5,"profileId":2,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":12,"position":"top_left","sort":0}]}],"profileModules":[{"profileModuleId":12,"profileId":2,"moduleId":42,"moduleName":"MMM-Mail","placement":"region","values":{"host":"imap.seznam.cz"}}]}}]},
+{"type":"message","from":"scenes","note":"The module has never run on the mirror.","messages":[{"topic":"smartmirror/core/command/module-load","to":["core"],"data":{"requestId":"s1","profileModuleId":12,"moduleName":"MMM-Mail","moduleConfig":{"host":"imap.seznam.cz"}}}]},
+{"type":"message","from":"core","note":"The module runs without restarting the mirror.","messages":[{"topic":"smartmirror/core/result/module-load","to":["scenes"],"data":{"requestId":"s1","status":"done"}}]},
+{"type":"message","from":"scenes","note":"Scenes prepared the files for the mirror. Core sees from the version that it should load them.","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":false}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"scenes"}}]}
+]},
+{"name":"the new module cannot be loaded","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A new layout of profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/scenes-save","to":["data"],"data":{"requestId":"a1","profileId":2,"scenes":[{"sceneId":5,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":12,"position":"top_left","sort":0}]}]}}]},
+{"type":"work","feature":"data","title":"Saves all scenes of the profile at once","note":"A scene with a number is updated, one without is created, a missing one is deleted.","tables":["scenes","scene_modules"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/scenes-save","to":["gateway"],"data":{"requestId":"a1","status":"done","sceneIds":[5]}}]},
+{"type":"message","from":"data","note":"Always the complete layout of all profiles, including module passwords. That is why the gateway does not subscribe to it.","messages":[{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":5,"profileId":2,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":12,"position":"top_left","sort":0}]}],"profileModules":[{"profileModuleId":12,"profileId":2,"moduleId":42,"moduleName":"MMM-Mail","placement":"region","values":{"host":"imap.seznam.cz"}}]}}]},
+{"type":"message","from":"scenes","note":"The module has never run on the mirror.","messages":[{"topic":"smartmirror/core/command/module-load","to":["core"],"data":{"requestId":"s1","profileModuleId":12,"moduleName":"MMM-Mail","moduleConfig":{"host":"imap.seznam.cz"}}}]},
+{"type":"message","from":"core","messages":[{"topic":"smartmirror/core/result/module-load","to":["scenes"],"data":{"requestId":"s1","status":"error","error":"…"}}]},
+{"type":"work","feature":"scenes","title":"Restarts the mirror","note":"The picture disappears for a moment, then the module loads."},
+{"type":"message","from":"scenes","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":true}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"scenes"}}]}
+]},
+{"name":"error","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A scene with a module that belongs to another profile."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/scenes-save","to":["data"],"data":{"requestId":"a1","profileId":2,"scenes":[{"sceneId":5,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":99,"position":"top_left","sort":0}]}]}}]},
+{"type":"work","feature":"data","title":"Saves nothing","note":"One wrong scene is enough and everything stays as it was.","tables":["profile_modules"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/scenes-save","to":["gateway"],"data":{"requestId":"a1","status":"error","error":"notFound"}}]}
+]}
+]},
+{"id":"pmod","title":"Modules of a profile","when":"When a person adds, sets up or removes a module.","about":"A module is first added to the profile with its settings. Putting it into a scene is a separate step.","onFailure":"A missing required field ends with the error invalidInput, a module that is not installed with moduleNotInstalled.","variants":[
+{"name":"add","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Mail for profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/profile-module-add","to":["data"],"data":{"requestId":"a1","profileId":2,"moduleId":42,"placement":"region","values":{"host":"imap.seznam.cz"}}}]},
+{"type":"work","feature":"data","title":"Saves the module and its settings","note":"The module must be installed and the required fields filled in.","tables":["module_catalog","module_fields","profile_modules"]},
+{"type":"message","from":"data","note":"The app uses this number to put it into a scene.","messages":[{"topic":"smartmirror/data/result/profile-module-add","to":["gateway"],"data":{"requestId":"a1","status":"done","profileModuleId":12}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"scenes"}}]},
+{"type":"work","feature":"data","title":"Sends nothing to the mirror","note":"The module is not in any scene yet."}
+]},
+{"name":"change settings","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Another mail server."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/profile-module-update","to":["data"],"data":{"requestId":"a1","profileModuleId":12,"placement":"region","values":{"host":"imap.gmail.com"}}}]},
+{"type":"work","feature":"data","title":"Replaces the settings of the module","note":"Checks the required fields again.","tables":["module_fields","profile_modules"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/profile-module-update","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"Always the complete layout of all profiles, including module passwords. That is why the gateway does not subscribe to it.","messages":[{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":5,"profileId":2,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[{"profileModuleId":12,"position":"top_left","sort":0}]}],"profileModules":[{"profileModuleId":12,"profileId":2,"moduleId":42,"moduleName":"MMM-Mail","placement":"region","values":{"host":"imap.gmail.com"}}]}}]},
+{"type":"message","from":"scenes","note":"Scenes prepared the files for the mirror. Core sees from the version that it should load them.","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":false}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"scenes"}}]}
+]},
+{"name":"remove","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Profile 2 does not want mail any more."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/profile-module-remove","to":["data"],"data":{"requestId":"a1","profileModuleId":12}}]},
+{"type":"work","feature":"data","title":"Deletes the module of the profile","note":"It disappears from the scenes too. It stays on disk and other profiles keep it.","tables":["profile_modules","scene_modules"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/profile-module-remove","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"Always the complete layout of all profiles, including module passwords. That is why the gateway does not subscribe to it.","messages":[{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":5,"profileId":2,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[]}],"profileModules":[]}}]},
+{"type":"message","from":"scenes","note":"Scenes prepared the files for the mirror. Core sees from the version that it should load them.","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":false}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"scenes"}}]}
+]}
+]}
+]},
+{"group":"Module store","workflows":[
+{"id":"cat","title":"Browse the store","when":"When a person opens the store, searches or opens a module.","onFailure":"When data is not running, the store does not load. The mirror is not affected.","variants":[
+{"name":"list","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A person opened the store or scrolled down."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/catalog-list","to":["data"],"data":{"requestId":"a1","offset":0,"limit":30,"search":"mail","tag":"","installed":false}}]},
+{"type":"work","feature":"data","title":"Finds one page of modules","tables":["module_catalog","module_tags","module_images","module_screenshots"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/catalog-list","to":["gateway"],"data":{"requestId":"a1","status":"done","modules":[{"moduleId":42,"moduleName":"MMM-Mail","label":"Mail","description":"…","image":"MMM-Mail.png","installed":true}],"total":1}}]}
+]},
+{"name":"detail","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A person opened one module."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/catalog-get","to":["data"],"data":{"requestId":"a1","moduleId":42}}]},
+{"type":"work","feature":"data","title":"Loads everything about the module","tables":["module_catalog","module_fields","module_images","module_screenshots","profile_modules"]},
+{"type":"message","from":"data","note":"From usedBy the app disables the Uninstall button.","messages":[{"topic":"smartmirror/data/result/catalog-get","to":["gateway"],"data":{"requestId":"a1","status":"done","moduleId":42,"moduleName":"MMM-Mail","label":"Mail","description":"…","repoUrl":"https://…","installed":true,"sessionId":null,"images":["MMM-Mail.png"],"fields":[{"key":"host","label":"IMAP host","required":true}],"usedBy":[1,2]}}]}
+]}
+]},
+{"id":"asset","title":"Module picture","when":"When the app shows the store or a module detail.","about":"For pictures in the store.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A picture of the module."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/modules/command/asset-get","to":["modules"],"data":{"requestId":"a1","file":"MMM-Mail.png"}}]},
+{"type":"message","from":"modules","messages":[{"topic":"smartmirror/modules/result/asset-get","to":["gateway"],"data":{"requestId":"a1","status":"done","type":"image/png","data":"\u003cbase64>"}}]}
+]}
+]},
+{"id":"desc","title":"Detailed module description","when":"When a person opens the detailed description in the module detail.","about":"Data only says what the module is called and where it comes from. Modules finds the description itself. ai_modules asks about a module the same way when it starts a setup chat.","onFailure":"When there is no README or it cannot be downloaded, an empty text arrives.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Detailed description of module 42."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/modules/command/description","to":["modules"],"data":{"requestId":"a1","moduleId":42}}]},
+{"type":"message","from":"modules","note":"Modules only has the number of the module.","messages":[{"topic":"smartmirror/data/command/catalog-get","to":["data"],"data":{"requestId":"m4","moduleId":42}}]},
+{"type":"work","feature":"data","title":"Loads the module","tables":["module_catalog"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/catalog-get","to":["modules"],"data":{"requestId":"m4","status":"done","moduleId":42,"moduleName":"MMM-Mail","repoUrl":"https://…","installed":true,"sessionId":null}}]},
+{"type":"work","feature":"modules","title":"Finds the README","note":"On disk, and when the module is not installed, on the internet."},
+{"type":"message","from":"modules","messages":[{"topic":"smartmirror/modules/result/description","to":["gateway"],"data":{"requestId":"a1","status":"done","markdown":"…","baseUrl":""}}]}
+]}
+]},
+{"id":"inst","title":"Install a module","when":"When a person taps Install in the store.","about":"Data does not install anything itself. It says where from and then notices that the module was added.","onFailure":"When data is not running, modules does not learn the address and the installation does not start.","variants":[
+{"name":"success","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Install module 42."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/modules/command/install","to":["modules"],"data":{"moduleId":42}}]},
+{"type":"message","from":"modules","note":"Modules needs the folder name and the address.","messages":[{"topic":"smartmirror/data/command/catalog-get","to":["data"],"data":{"requestId":"m4","moduleId":42}}]},
+{"type":"work","feature":"data","title":"Loads the module","tables":["module_catalog"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/catalog-get","to":["modules"],"data":{"requestId":"m4","status":"done","moduleId":42,"moduleName":"MMM-Mail","repoUrl":"https://…","installed":false,"sessionId":null}}]},
+{"type":"message","from":"modules","note":"The progress goes straight to the app, data does not deal with it.","messages":[{"topic":"smartmirror/modules/state/install/MMM-Mail","to":["gateway"],"data":{"status":"running","phase":"npm","percent":50}}]},
+{"type":"message","from":"modules","messages":[{"topic":"smartmirror/modules/state/install/MMM-Mail","to":["gateway"],"data":{"status":"done","percent":100}}]},
+{"type":"message","from":"modules","note":"The new list of folders on disk.","messages":[{"topic":"smartmirror/modules/state","to":["data","gateway"],"data":{"installed":["clock","MMM-Mail"]}}]},
+{"type":"work","feature":"data","title":"Marks the module as installed","tables":["module_catalog"]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"catalog"}}]}
+]},
+{"name":"the installation fails","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Install module 42."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/modules/command/install","to":["modules"],"data":{"moduleId":42}}]},
+{"type":"message","from":"modules","messages":[{"topic":"smartmirror/data/command/catalog-get","to":["data"],"data":{"requestId":"m4","moduleId":42}}]},
+{"type":"work","feature":"data","title":"Loads the module","tables":["module_catalog"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/catalog-get","to":["modules"],"data":{"requestId":"m4","status":"done","moduleId":42,"moduleName":"MMM-Mail","repoUrl":"https://…","installed":false,"sessionId":null}}]},
+{"type":"message","from":"modules","note":"Modules cleans up after itself.","messages":[{"topic":"smartmirror/modules/state/install/MMM-Mail","to":["gateway"],"data":{"status":"error","error":"…"}}]},
+{"type":"work","feature":"data","title":"Does nothing","note":"The list on disk did not change."}
+]}
+]},
+{"id":"uninst","title":"Uninstall a module","when":"When a person taps Uninstall in the app.","about":"Possible only when nobody else has added the module.","onFailure":"When the folder cannot be deleted, the module stays installed but without settings. The uninstall can be started again.","variants":[
+{"name":"success","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Profile 2 uninstalls module 42."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/modules/command/uninstall","to":["modules"],"data":{"requestId":"a1","moduleId":42,"profileId":2}}]},
+{"type":"message","from":"modules","note":"Modules first asks whether it may.","messages":[{"topic":"smartmirror/data/command/module-uninstall","to":["data"],"data":{"requestId":"m5","moduleId":42,"profileId":2}}]},
+{"type":"work","feature":"data","title":"Deletes the module of profile 2","note":"Including the settings and places in scenes.","tables":["profile_modules","scene_modules"]},
+{"type":"message","from":"data","note":"Always the complete layout of all profiles, including module passwords. That is why the gateway does not subscribe to it.","messages":[{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":5,"profileId":2,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[]}],"profileModules":[]}}]},
+{"type":"message","from":"scenes","note":"Scenes prepared the files for the mirror. Core sees from the version that it should load them.","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":false}}]},
+{"type":"message","from":"data","note":"The mirror does not use the module any more, the folder can be deleted.","messages":[{"topic":"smartmirror/data/result/module-uninstall","to":["modules"],"data":{"requestId":"m5","status":"done","moduleName":"MMM-Mail"}}]},
+{"type":"work","feature":"modules","title":"Deletes the folder from disk"},
+{"type":"message","from":"modules","messages":[{"topic":"smartmirror/modules/state","to":["data","gateway"],"data":{"installed":["clock"]}}]},
+{"type":"work","feature":"data","title":"Marks the module as not installed","note":"It stays in the store. A module that cannot be downloaded again was already removed from the catalog when data gave permission.","tables":["module_catalog"]},
+{"type":"message","from":"modules","messages":[{"topic":"smartmirror/modules/result/uninstall","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"catalog"}}]}
+]},
+{"name":"another profile uses it","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Profile 2 uninstalls module 42."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/modules/command/uninstall","to":["modules"],"data":{"requestId":"a1","moduleId":42,"profileId":2}}]},
+{"type":"message","from":"modules","messages":[{"topic":"smartmirror/data/command/module-uninstall","to":["data"],"data":{"requestId":"m5","moduleId":42,"profileId":2}}]},
+{"type":"work","feature":"data","title":"Refuses it","note":"Profile 1 has added the module too. Nothing is deleted, not even for profile 2.","tables":["profile_modules"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/module-uninstall","to":["modules"],"data":{"requestId":"m5","status":"error","error":"moduleInUse","profileIds":[1]}}]},
+{"type":"message","from":"modules","note":"The app says who uses it.","messages":[{"topic":"smartmirror/modules/result/uninstall","to":["gateway"],"data":{"requestId":"a1","status":"error","error":"moduleInUse","profileIds":[1]}}]}
+]}
+]},
+{"id":"gone","title":"A module disappears from disk","when":"When modules sends a list in which a previously installed module is missing.","about":"For example somebody deletes it by hand or the report is wrong. People must not lose their settings because of that.","onFailure":"This workflow is the safety net against a mistake: the report alone never deletes anything.","variants":[
+{"name":"","steps":[
+{"type":"message","from":"modules","note":"MMM-Mail is missing from the list.","messages":[{"topic":"smartmirror/modules/state","to":["data","gateway"],"data":{"installed":["clock"]}}]},
+{"type":"work","feature":"data","title":"Marks the module as not installed","note":"It leaves the settings and the places in scenes alone.","tables":["module_catalog"]},
+{"type":"message","from":"data","note":"Always the complete layout of all profiles, including module passwords. That is why the gateway does not subscribe to it.","messages":[{"topic":"smartmirror/scenes/config/set","to":["scenes"],"data":{"layoutVersion":8,"scenes":[{"sceneId":5,"profileId":2,"label":"Morning","fromCron":"0 6 * * *","toCron":"59 8 * * *","modules":[]}],"profileModules":[]}}]},
+{"type":"message","from":"scenes","note":"Scenes prepared the files for the mirror. Core sees from the version that it should load them.","messages":[{"topic":"smartmirror/scenes/state","to":["gateway","core"],"data":{"layoutVersion":8,"restarted":false}}]},
+{"type":"message","from":"data","note":"When the module returns to disk, it returns to the mirror with the same settings.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"catalog"}}]}
+]}
+]}
+]},
+{"group":"AI workshop","workflows":[
+{"id":"ailist","title":"Open a conversation","when":"When a person opens the AI workshop or one conversation.","onFailure":"A conversation that does not exist ends with the error notFound.","variants":[
+{"name":"list","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A person opened the AI workshop."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/ai-session-list","to":["data"],"data":{"requestId":"a1"}}]},
+{"type":"work","feature":"data","title":"Loads the list of conversations","tables":["ai_module_sessions"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-session-list","to":["gateway"],"data":{"requestId":"a1","status":"done","sessions":[{"sessionId":3,"name":"MMM-Pocasi-doma","description":"…","status":"draft"}]}}]}
+]},
+{"name":"one conversation","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A person opened conversation 3."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/ai-session-get","to":["data"],"data":{"requestId":"a1","sessionId":3}}]},
+{"type":"work","feature":"data","title":"Loads the conversation with its messages","tables":["ai_module_sessions","ai_module_messages"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-session-get","to":["gateway"],"data":{"requestId":"a1","status":"done","session":{"sessionId":3,"name":"MMM-Pocasi-doma","description":"…","status":"draft","claudeSessionId":"…","messages":[{"role":"user","text":"…"}]}}}]}
+]}
+]},
+{"id":"ainew","title":"Create a new module","when":"When a person enters the name and description of a new module.","about":"ai_modules has the files, data has the conversation.","onFailure":"When the name is taken, the folder is not created at all.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A new module Počasí doma."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/draft-create","to":["ai_modules"],"data":{"requestId":"a1","name":"Počasí doma","description":"…"}}]},
+{"type":"work","feature":"ai_modules","title":"Adjusts the name","note":"So that it can be used for the folder and the files."},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-create","to":["data"],"data":{"requestId":"i1","name":"MMM-Pocasi-doma","description":"…"}}]},
+{"type":"work","feature":"data","title":"Creates the conversation","note":"The name must not be taken.","tables":["ai_module_sessions"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-session-create","to":["ai_modules"],"data":{"requestId":"i1","status":"done","sessionId":3}}]},
+{"type":"work","feature":"ai_modules","title":"Creates the working folder"},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/ai_modules/result/draft-create","to":["gateway"],"data":{"requestId":"a1","status":"done","sessionId":3,"name":"MMM-Pocasi-doma"}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"ai"}}]}
+]}
+]},
+{"id":"aimsg","title":"Message to the agent","when":"When a person sends a message in the AI workshop.","about":"The live text goes straight to the app. Only the finished answer is saved to the database.","onFailure":"When the agent ends with an error, the question stays saved and no answer is saved.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A message in conversation 3."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/message","to":["ai_modules"],"data":{"sessionId":3,"message":"Add humidity"}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-get","to":["data"],"data":{"requestId":"i2","sessionId":3}}]},
+{"type":"work","feature":"data","title":"Loads the conversation","tables":["ai_module_sessions","ai_module_messages"]},
+{"type":"message","from":"data","note":"From claudeSessionId the agent continues where it stopped.","messages":[{"topic":"smartmirror/data/result/ai-session-get","to":["ai_modules"],"data":{"requestId":"i2","status":"done","session":{"sessionId":3,"name":"MMM-Pocasi-doma","status":"draft","claudeSessionId":"…","messages":[]}}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-message-add","to":["data"],"data":{"requestId":"i3","sessionId":3,"role":"user","text":"Add humidity"}}]},
+{"type":"work","feature":"data","title":"Saves the message of the person","tables":["ai_module_messages"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-message-add","to":["ai_modules"],"data":{"requestId":"i3","status":"done"}}]},
+{"type":"work","feature":"ai_modules","title":"The agent works","note":"It edits files in the working folder."},
+{"type":"message","from":"ai_modules","note":"Data does not subscribe to this topic.","messages":[{"topic":"smartmirror/ai_modules/stream/3","to":["gateway"],"data":{"type":"text","text":"…"}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-message-add","to":["data"],"data":{"requestId":"i4","sessionId":3,"role":"assistant","text":"…"}}]},
+{"type":"work","feature":"data","title":"Saves the answer of the agent","note":"The module description does not change.","tables":["ai_module_messages"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-message-add","to":["ai_modules"],"data":{"requestId":"i4","status":"done"}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-update","to":["data"],"data":{"requestId":"i5","sessionId":3,"claudeSessionId":"…"}}]},
+{"type":"work","feature":"data","title":"Saves where the agent should continue next time","tables":["ai_module_sessions"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-session-update","to":["ai_modules"],"data":{"requestId":"i5","status":"done"}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"ai"}}]}
+]}
+]},
+{"id":"aifile","title":"Preview of a workshop module","when":"When the preview is open in the AI workshop.","about":"The app shows a demo of the module with sample data.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A preview file."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/file-get","to":["ai_modules"],"data":{"requestId":"a1","sessionId":3,"path":"demo.html"}}]},
+{"type":"message","from":"ai_modules","note":"Again for every other file of the preview.","messages":[{"topic":"smartmirror/ai_modules/result/file-get","to":["gateway"],"data":{"requestId":"a1","status":"done","type":"text/html","data":"\u003cbase64>"}}]}
+]}
+]},
+{"id":"aiinst","title":"Install a module from the workshop","when":"When the person is happy with the module and taps Install.","onFailure":"When the packages cannot be downloaded, nothing is written to the catalog and the module stays a draft.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"The module from conversation 3 is finished."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/install","to":["ai_modules"],"data":{"requestId":"a1","sessionId":3}}]},
+{"type":"work","feature":"ai_modules","title":"Copies the module to the mirror","note":"Downloads the packages it needs too."},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/catalog-save","to":["data"],"data":{"requestId":"i6","moduleName":"MMM-Pocasi-doma","label":"Počasí doma","description":"…","sessionId":3,"fields":[{"key":"apiKey","label":"API key","required":true}]}}]},
+{"type":"work","feature":"data","title":"Writes the module to the catalog","note":"Marks it as installed. For a store module it does not overwrite what was not sent.","tables":["module_catalog","module_fields"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/catalog-save","to":["ai_modules"],"data":{"requestId":"i6","status":"done","moduleId":42}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-update","to":["data"],"data":{"requestId":"i7","sessionId":3,"status":"installed"}}]},
+{"type":"work","feature":"data","title":"Changes the status of the conversation","tables":["ai_module_sessions"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-session-update","to":["ai_modules"],"data":{"requestId":"i7","status":"done"}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/ai_modules/result/install","to":["gateway"],"data":{"requestId":"a1","status":"done","moduleId":42}}]},
+{"type":"message","from":"ai_modules","note":"When the module already runs on the mirror, its new version is loaded.","messages":[{"topic":"smartmirror/core/command/module-reload","to":["core"],"data":{"requestId":"i8","moduleName":"MMM-Pocasi-doma"}}]},
+{"type":"message","from":"core","messages":[{"topic":"smartmirror/core/result/module-reload","to":["ai_modules"],"data":{"requestId":"i8","status":"done"}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"catalog"}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"ai"}}]}
+]}
+]},
+{"id":"aiedit","title":"Edit an installed module","when":"When a person wants to change a module that is already on the mirror.","about":"Every module has one conversation, from the first edit on.","onFailure":"An unknown module ends with the error notFound and nothing is created.","variants":[
+{"name":"first time","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Edit store module 42."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/edit-open","to":["ai_modules"],"data":{"requestId":"a1","moduleId":42}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/catalog-get","to":["data"],"data":{"requestId":"i1","moduleId":42}}]},
+{"type":"work","feature":"data","title":"Loads the module","tables":["module_catalog"]},
+{"type":"message","from":"data","note":"It has no conversation yet.","messages":[{"topic":"smartmirror/data/result/catalog-get","to":["ai_modules"],"data":{"requestId":"i1","status":"done","moduleId":42,"moduleName":"MMM-Mail","installed":true,"sessionId":null}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-create","to":["data"],"data":{"requestId":"i2","name":"MMM-Mail","description":"…"}}]},
+{"type":"work","feature":"data","title":"Creates the conversation","tables":["ai_module_sessions"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-session-create","to":["ai_modules"],"data":{"requestId":"i2","status":"done","sessionId":3}}]},
+{"type":"message","from":"ai_modules","note":"Next time the same conversation is found this way.","messages":[{"topic":"smartmirror/data/command/catalog-save","to":["data"],"data":{"requestId":"i3","moduleName":"MMM-Mail","sessionId":3}}]},
+{"type":"work","feature":"data","title":"Connects the conversation to the module","note":"It changes nothing else.","tables":["module_catalog"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/catalog-save","to":["ai_modules"],"data":{"requestId":"i3","status":"done","moduleId":42}}]},
+{"type":"work","feature":"ai_modules","title":"Copies the module to the working folder","note":"The mirror keeps using the original version."},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/ai_modules/result/edit-open","to":["gateway"],"data":{"requestId":"a1","status":"done","sessionId":3}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"ai"}}]}
+]},
+{"name":"next time","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Edit module 42 again."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/edit-open","to":["ai_modules"],"data":{"requestId":"a1","moduleId":42}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/catalog-get","to":["data"],"data":{"requestId":"i1","moduleId":42}}]},
+{"type":"work","feature":"data","title":"Loads the module","tables":["module_catalog"]},
+{"type":"message","from":"data","note":"The conversation already exists.","messages":[{"topic":"smartmirror/data/result/catalog-get","to":["ai_modules"],"data":{"requestId":"i1","status":"done","moduleId":42,"moduleName":"MMM-Mail","installed":true,"sessionId":3}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-update","to":["data"],"data":{"requestId":"i2","sessionId":3,"status":"draft"}}]},
+{"type":"work","feature":"data","title":"Changes the status to draft","tables":["ai_module_sessions"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-session-update","to":["ai_modules"],"data":{"requestId":"i2","status":"done"}}]},
+{"type":"work","feature":"ai_modules","title":"Copies the module to the working folder"},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/ai_modules/result/edit-open","to":["gateway"],"data":{"requestId":"a1","status":"done","sessionId":3}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"ai"}}]}
+]}
+]},
+{"id":"aidel","title":"Discard a draft module","when":"When a person does not want the draft module or its edits.","onFailure":"When data is not running, the folder is already gone, but the conversation stays and can be deleted later.","variants":[
+{"name":"new module","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Discard the module from conversation 3."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/draft-delete","to":["ai_modules"],"data":{"requestId":"a1","sessionId":3}}]},
+{"type":"work","feature":"ai_modules","title":"Deletes the working folder","note":"First the files, then the conversation."},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-delete","to":["data"],"data":{"requestId":"i1","sessionId":3}}]},
+{"type":"work","feature":"data","title":"Deletes the conversation and its messages","tables":["ai_module_sessions","ai_module_messages"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-session-delete","to":["ai_modules"],"data":{"requestId":"i1","status":"done"}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/ai_modules/result/draft-delete","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"ai"}}]}
+]},
+{"name":"edits of a finished module","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Discard the edits from conversation 3."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/draft-delete","to":["ai_modules"],"data":{"requestId":"a1","sessionId":3}}]},
+{"type":"work","feature":"ai_modules","title":"Deletes the working folder","note":"The installed module stays as it is."},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-update","to":["data"],"data":{"requestId":"i1","sessionId":3,"status":"installed"}}]},
+{"type":"work","feature":"data","title":"Sets the status back to installed","note":"The conversation stays.","tables":["ai_module_sessions"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-session-update","to":["ai_modules"],"data":{"requestId":"i1","status":"done"}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/ai_modules/result/draft-delete","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
+{"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"ai"}}]}
+]}
+]},
+{"id":"setup","title":"Set up a module by chat","when":"When a person chooses setup by chat while adding a module.","about":"The agent asks for the needed values instead of a form. The chat is not saved.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Set up module 42 by chat."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/setup-start","to":["ai_modules"],"data":{"chatId":"x1","moduleId":42}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/catalog-get","to":["data"],"data":{"requestId":"i1","moduleId":42}}]},
+{"type":"work","feature":"data","title":"Loads the module","tables":["module_catalog","module_fields"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/catalog-get","to":["ai_modules"],"data":{"requestId":"i1","status":"done","moduleId":42,"moduleName":"MMM-Mail","fields":[{"key":"host","label":"IMAP host","required":true}]}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/ai_modules/stream/setup/x1","to":["gateway"],"data":{"type":"text","text":"What is your mail server?"}}]},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/setup-message","to":["ai_modules"],"data":{"chatId":"x1","message":"imap.seznam.cz"}}]},
+{"type":"message","from":"ai_modules","note":"The app saves the values through the workflow Modules of a profile.","messages":[{"topic":"smartmirror/ai_modules/stream/setup/x1","to":["gateway"],"data":{"type":"config","values":{"host":"imap.seznam.cz"},"ready":true}}]},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/ai_modules/command/setup-end","to":["ai_modules"],"data":{"chatId":"x1"}}]}
+]}
+]}
+]},
+{"group":"Calibration and dev mode","workflows":[
+{"id":"radarlive","title":"Live radar view","when":"When the radar screen is open in the app.","about":"Live data flows only while somebody is watching.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A person opened the radar screen."},
+{"type":"message","from":"gateway","note":"The gateway repeats this, otherwise the stream stops by itself after 6 seconds.","messages":[{"topic":"smartmirror/radar/command/stream","to":["radar"],"data":{"active":true}}]},
+{"type":"message","from":"radar","note":"Several times per second.","messages":[{"topic":"smartmirror/radar/stream","to":["gateway"],"data":{"targets":[[120,900,0]]}}]},
+{"type":"message","from":"gateway","note":"The screen was closed.","messages":[{"topic":"smartmirror/radar/command/stream","to":["radar"],"data":{"active":false}}]}
+]}
+]},
+{"id":"radarcal","title":"Radar calibration","when":"When a person stands in front of the mirror and starts the calibration in the app.","about":"Radar calculates the values, data saves them.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Calibrate the center."},
+{"type":"message","from":"gateway","note":"The other options are axis and background.","messages":[{"topic":"smartmirror/radar/command/calibrate","to":["radar"],"data":{"action":"center"}}]},
+{"type":"work","feature":"radar","title":"Calculates the offset","note":"From where the person is standing right now."},
+{"type":"message","from":"radar","messages":[{"topic":"smartmirror/data/command/config-save","to":["data"],"data":{"requestId":"r1","device":"radar","values":{"xOffset":120}}}]},
+{"type":"work","feature":"data","title":"Saves the calibration","tables":["radar_config"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-save","to":["radar"],"data":{"requestId":"r1","status":"done"}}]},
+{"type":"message","from":"data","note":"Radar and the app have the new calibration.","messages":[{"topic":"smartmirror/radar/config/set","to":["gateway","radar"],"data":{"zone":{"x":400,"y":1500},"xOffset":120,"invertX":false,"enterFrames":3,"maxRangeMm":6000,"minSpeed":0,"alpha":0.3,"deadbandMm":60,"exclusions":[]}}]}
+]}
+]},
+{"id":"distlive","title":"Live distance view","when":"When the distance sensor screen is open in the app.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A person opened the sensor screen."},
+{"type":"message","from":"gateway","note":"The gateway repeats this, otherwise the stream stops by itself after 6 seconds.","messages":[{"topic":"smartmirror/distance/command/stream","to":["distance"],"data":{"active":true}}]},
+{"type":"message","from":"distance","note":"When nothing reflects the signal, null arrives.","messages":[{"topic":"smartmirror/distance/stream","to":["gateway"],"data":{"cm":42}}]},
+{"type":"message","from":"gateway","note":"The screen was closed.","messages":[{"topic":"smartmirror/distance/command/stream","to":["distance"],"data":{"active":false}}]}
+]}
+]},
+{"id":"sensoff","title":"Switch a sensor off and on","when":"When a person switches a sensor off in the app.","variants":[
+{"name":"radar","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Switch radar off."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/radar/command/active","to":["radar"],"data":{"active":false}}]},
+{"type":"message","from":"radar","note":"The mirror does not wake up by itself now.","messages":[{"topic":"smartmirror/radar/state","to":["gateway","presence"],"data":{"active":false,"present":false}}]}
+]},
+{"name":"distance","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"Switch the distance sensor off."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/distance/command/active","to":["distance"],"data":{"active":false}}]},
+{"type":"message","from":"distance","note":"The mirror does not wake up by itself now.","messages":[{"topic":"smartmirror/distance/state","to":["gateway","presence"],"data":{"active":false,"present":false}}]}
+]}
+]},
+{"id":"camdev","title":"Camera in dev mode","when":"When the camera screen is open in dev mode.","about":"The camera picture goes to the app directly over HTTP. It is the only thing that does not go through the broker.","variants":[
+{"name":"","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A person opened the camera screen."},
+{"type":"message","from":"gateway","note":"The gateway repeats this, otherwise the mode ends after 20 seconds.","messages":[{"topic":"smartmirror/camera/command/mode","to":["camera"],"data":{"mode":"learn"}}]},
+{"type":"message","from":"camera","note":"The camera now ignores whether somebody is at the mirror.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"learn","cameraOpen":true,"presenceDriven":false,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
+{"type":"message","from":"camera","note":"Whom it sees right now.","messages":[{"topic":"smartmirror/camera/event/recognition","to":["gateway","core"],"data":{"profileId":2}}]},
+{"type":"message","from":"gateway","note":"The screen was closed.","messages":[{"topic":"smartmirror/camera/command/mode","to":["camera"],"data":{"mode":null}}]},
+{"type":"message","from":"camera","note":"Back to normal operation.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"idle","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]}
+]}
+]}
+]}
+]
+}
+</script>
+<script>
+{
+const DATA=JSON.parse(document.getElementById('workflow-data').textContent),KEY=DATA.keys;
+const $=s=>document.querySelector(s),esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const kind=t=>t.split('/')[2];
+const F=['gateway','data','core','display','camera','presence','radar','distance','mic','speaker','scenes','modules','ai_modules'];
+const KN={online:'running or crashed',config:'settings',state:'state',event:'event',command:'command',result:'result',stream:'live data'},RT=['online','config','state'];
+const W=DATA.groups.flatMap(G=>G.workflows.map(w=>{const S=new Map,R=new Set,T=new Set;let x=[w.title,w.about,w.when].join(' ');w.variants.forEach(v=>v.steps.forEach(s=>{if(s.type==='work'){R.add(s.feature);x+=' '+s.title;return}if(s.via==='lastWill')R.add(s.from);else{if(!S.has(s.from))S.set(s.from,new Set);s.messages.forEach(m=>S.get(s.from).add(kind(m.topic)))}s.messages.forEach(m=>{T.add(m.topic);x+=` ${m.topic} ${JSON.stringify(m.data)}`;m.to.forEach(q=>R.add(q))})}));return{g:G.group,id:w.id,n:w.title,w,v:w.variants,S,R,T,x:x.toLowerCase(),u:F.filter(f=>S.has(f)||R.has(f))}}));
+$('#in').textContent=`${W.length} workflows of the whole mirror. Choose one to see who sends what to whom, on which topic and with what data. All messages go through the broker.`;
+let q='',ff='',cur=null,va=0;
+const hit=w=>(!ff||w.u.includes(ff))&&q.toLowerCase().split(/\s+/).every(s=>w.x.includes(s));
+const KO=['online','config','state','event','command','result','stream'],cap=k=>`<span class="cp">${k.map(x=>`<u style="--k:var(--${x})"></u>`).join('')}</span>`;
+function list(){const H=W.filter(hit),gs=[...new Set(H.map(w=>w.g))];
+ $('#ov').innerHTML=`<thead><tr><th scope="col"><span>Workflow</span></th>${F.map((f,c)=>`<th scope="col" data-c="${c}"><button data-f="${f}" aria-pressed="${f===ff}">${f}</button></th>`).join('')}</tr></thead>${gs.map(g=>{const L=H.filter(w=>w.g===g);return`<tbody><tr class="g"><th colspan="${F.length+1}" scope="colgroup">${g}<span>${L.length}</span></th></tr>${L.map((w,i)=>`<tr class="r ${i?'':'a'} ${i===L.length-1?'z':''}" data-w="${w.id}"><th scope="row"><button>${w.n}<span class="m">${w.u.join(', ')}</span></button></th>${F.map((f,c)=>{const k=w.S.get(f);return`<td data-c="${c}">${k?`<span role="img" aria-label="sends ${[...k].map(x=>KN[x]).join(', ')}" title="${f} sends: ${KO.filter(x=>k.has(x)).join(', ')}">${cap(KO.filter(x=>k.has(x)))}</span>`:w.R.has(f)?`<span class="rg" role="img" aria-label="receives" title="${f} only receives or does something"></span>`:''}</td>`}).join('')}</tr>`).join('')}</tbody>`}).join('')}`;
+ $('#ct').textContent=H.length===W.length?'':H.length?`${H.length} of ${W.length}${ff?`, only ${ff}`:''}`:'Nothing matches.';$('#cl').hidden=!(q||ff)}
+function js(p){const seen=new Set,O=[],T=[],simple=o=>Array.isArray(o)?o.every(x=>x===null||typeof x!=='object'):Object.keys(o).every(k=>!KEY[k]);
+ const go=(k,o,n,last,B)=>{const c=last?'':',',h=k===null?'':`<b>"${esc(k)}"</b>: `,m=k!==null&&KEY[k]&&!seen.has(k)?KEY[k]:'';if(k!==null)seen.add(k);
+  if(o===null||typeof o!=='object'||simple(o))return B.push([n,h+esc(JSON.stringify(o))+c,m]);const A=Array.isArray(o),E=A?o.map(x=>[null,x]):Object.entries(o);
+  B.push([n,h+(A?'[':'{'),m]);E.forEach(([kk,x],i)=>go(kk,x,n+1,i===E.length-1,B));B.push([n,(A?']':'}')+c,''])};
+ const J=p;go(null,J,0,1,O);const out=B=>`<div class="js">${B.map(([n,h,m])=>`<div style="--n:${n}"><code>${h}</code>${m?`<span>${m}</span>`:''}</div>`).join('')}</div>`;
+ if(O.length<=20)return out(O);
+ Object.entries(J).forEach(([k,o],i,a)=>T.push([1,`<b>"${k}"</b>: ${o!==null&&typeof o==='object'?(Array.isArray(o)?'[ … ]':'{ … }'):esc(JSON.stringify(o))}${i<a.length-1?',':''}`,KEY[k]||'']));
+ return out([[0,'{',''],...T,[0,'}','']])+`<details><summary>Complete data</summary>${out(O)}</details>`}
+const AR='<span class="ar" aria-label="sends to">→</span>',and=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1),pill=f=>`<span class="pl">${f}</span>`;
+function step(s,i){if(s.type==='work')return`<li class="w"><span class="no">${i+1}</span><div><div class="wh">${pill(s.feature)}<b>${esc(s.title)}</b></div>${s.note?`<p>${esc(s.note)}</p>`:''}${s.tables?`<div class="tb">Tables: ${s.tables.map(t=>`<code>${t}</code>`).join('')}</div>`:''}</div></li>`;
+ const multi=s.messages.length>1,all=[...new Set(s.messages.flatMap(m=>m.to))];
+ return`<li><span class="no">${i+1}</span><div><div class="wh">${pill(s.from)}${AR}<span class="br">broker</span>${AR}${all.map(pill).join('')}</div>${s.via==='retained'?`<p class="nt"><b>${s.from}</b> sent this message earlier. The broker remembers it and passes it on now, because ${and(all)} just connected.</p>`:''}${s.note?`<p class="nt">${esc(s.note)}</p>`:''}${s.messages.map(m=>`<div class="ms" style="--k:var(--${kind(m.topic)})"><div class="tp"><button data-t="${m.topic}" title="Find workflows with this topic">${m.topic}</button><em>${KN[kind(m.topic)]}${RT.includes(kind(m.topic))?', stays in the broker':''}</em></div>${multi?`<div class="nt" style="margin:0">for ${and(m.to)}</div>`:''}${js(m.data)}</div>`).join('')}</div></li>`}
+function detail(){const w=cur,i=W.indexOf(w),st=w.v[va].steps;
+ $('#dt').innerHTML=`<nav id="nv"><button data-a="b">All workflows</button><button data-a="-" ${i?'':'disabled'}>Previous</button><button data-a="+" ${i<W.length-1?'':'disabled'}>Next</button></nav><h2 tabindex="-1">${w.n}</h2><p>${w.w.when}${w.w.about?' '+w.w.about:''}</p><div class="u"><b>Uses</b>${w.u.map(pill).join('')}</div>${w.v.length>1?`<div class="v" role="group" aria-label="Variant">${w.v.map((x,k)=>`<button data-v="${k}" aria-pressed="${k===va}">${x.name}</button>`).join('')}</div>`:''}<ol id="st">${st.map(step).join('')}</ol>${w.w.onFailure?`<div class="er"><h3>When something goes wrong</h3><p>${w.w.onFailure}</p></div>`:''}`}
+let sy=0;
+function open(id,v=0){if(!cur)sy=scrollY;cur=W.find(w=>w.id===id);va=v;document.body.classList.add('one');detail();scrollTo(0,0);$('#dt h2').focus({preventScroll:true})}
+function back(){const id=cur?.id;cur=null;document.body.classList.remove('one');list();scrollTo(0,sy);$(`#ov [data-w="${id}"] button`)?.focus({preventScroll:true})}
+$('#q').oninput=e=>{q=e.target.value.trim();list()};$('#cl').onclick=()=>{q=ff='';$('#q').value='';list();$('#q').focus()};
+$('#ov').onclick=e=>{const f=e.target.closest('[data-f]');if(f){const n=f.dataset.f;ff=ff===n?'':n;list();$(`#ov [data-f="${n}"]`).focus();return}const r=e.target.closest('[data-w]');if(r)open(r.dataset.w)};
+$('#dt').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.a==='b')back();else if(d.a)open(W[W.indexOf(cur)+(d.a==='+'?1:-1)].id);else if(d.v){va=+d.v;detail();$(`#dt [data-v="${va}"]`).focus()}else if(d.t)find(d.t)};
+let hc='';$('#ov').onmouseover=e=>{const c=e.target.closest('[data-c]')?.dataset.c??'';if(c===hc)return;hc=c;document.querySelectorAll('#ov .hi').forEach(x=>x.classList.remove('hi'));if(c)document.querySelectorAll(`#ov [data-c="${c}"]`).forEach(x=>x.classList.add('hi'))};$('#ov').onmouseleave=()=>{hc='';document.querySelectorAll('#ov .hi').forEach(x=>x.classList.remove('hi'))};
+$('#lg').innerHTML=`<span>${cap(['command'])}sends, the color is the kind of topic</span><span>${cap(['config','state','event'])}sends several kinds</span><span><i class="rg"></i>only receives or does something</span><span>What the colors mean is under Topics.</span>`;
+const KS=[['Stays in the broker','The broker remembers the last message. Whoever connects later gets it at once and does not have to ask anybody.',[
+['online','Running or crashed','a feature','everybody interested','The feature says that it runs. When it crashes, the broker itself sends false for it.','A crashed feature cannot say anything about itself. That is why it leaves the message with the broker in advance.','radar/online',{online:true}],
+['config','Settings','data','one feature','The values a feature should work with. Only data sends them, always complete.','After a restart the feature gets its settings at once, even when data is not running. Nobody else touches the database.','display/config/set',{profileId:2,brightnessDay:60,offDelayS:30}],
+['state','Real state','a feature','everybody interested','How things really are now. The feature sends it whenever it changes.','Settings say what should be, state says what is. The app shows state, so it is right even when something fails.','display/state',{active:true,brightness:60}]]],
+['Only passes through','The broker hands the message over and forgets it. Whoever is not connected does not get it. This is on purpose: an old command would run again after a restart.',[
+['command','Command','anybody','one feature','A request for a feature to do or return something. Whoever waits for an answer adds requestId.','It always goes to the one who has to do it, so it is clear who is responsible for what.','data/command/scenes-get',{requestId:'a1',profileId:2}],
+['result','Result','a feature','the one who asked','How the command ended, or what was asked for. It has the same name as the command and the same requestId.','Command and result go in opposite directions. By requestId everybody finds their own answer.','data/result/scenes-get',{requestId:'a1',status:'done'}],
+['event','Event','a feature','everybody interested','Something just happened. Nobody asked for it and no answer is expected.','It is true only at that moment. If it stayed in the broker, after a restart it would look as if the camera recognized somebody again.','camera/event/recognition',{profileId:2}],
+['stream','Live data','a feature','whoever is watching','Many small messages quickly one after another, such as a position from radar or text from the agent.','It flows only when somebody needs it. A lost message does not matter, the next one comes right away.','radar/stream',{targets:[[120,900,0]]}]]]];
+// all topics, put together from the workflows
+const PH=[[/^(smartmirror\/modules\/state\/install)\/.+/,'$1/{moduleName}'],[/^(smartmirror\/ai_modules\/stream\/setup)\/.+/,'$1/{chatId}'],[/^(smartmirror\/ai_modules\/stream)\/\d+$/,'$1/{sessionId}']],nm=t=>PH.reduce((x,[a,b])=>x.replace(a,b),t);
+const TA=new Map;W.forEach(w=>w.v.forEach(v=>v.steps.forEach(s=>s.messages?.forEach(m=>{const k=nm(m.topic),o=TA.get(k)||TA.set(k,{from:new Set,to:new Set,keys:new Set,w:new Set,ex:m.topic}).get(k);o.from.add(s.from);m.to.forEach(x=>o.to.add(x));Object.keys(m.data).forEach(x=>o.keys.add(x));o.w.add(w.id)}))));
+$('#kd').innerHTML=`<h2>How topics are divided</h2><p>Every topic is built the same way. From the name you can tell which feature it belongs to and what kind of message it is.</p><div id="an"><div><code>smartmirror</code><span>everything that belongs to the mirror</span></div><i>/</i><div><code>data</code><span>the feature the topic belongs to</span></div><i>/</i><div class="k"><code>command</code><span>kind of message</span></div><i>/</i><div><code>scenes-get</code><span>what exactly, when there are more of them</span></div></div>${KS.map(([h,p,l])=>`<div class="kg"><h3>${h}</h3><p>${p}</p><div>${l.map(([k,n,a,b,c,y,t,d])=>{const N=[...TA.keys()].filter(x=>kind(x)===k).length;return`<div class="kr" style="--k:var(--${k})"><h4>${k}<span>${n}</span><span style="font-weight:400">${N} topics</span></h4><div><div class="fl">${a} <span class="ar">→</span> ${b}</div><p>${c}</p></div><div><p><b>Why separate:</b> ${y}</p><button class="ex" data-t="smartmirror/${t}" title="Find workflows with this topic">smartmirror/${t}</button><pre>${esc(JSON.stringify(d))}</pre></div></div>`}).join('')}</div></div>`).join('')}`;
+$('#at').innerHTML=`<h2>All topics</h2><p>${TA.size} topics, put together from the workflows. Click one to see where it is used.</p>`+F.filter(f=>f!=='gateway').map(f=>{const L=[...TA].filter(([t])=>t.split('/')[1]===f).sort((a,b)=>KO.indexOf(kind(a[0]))-KO.indexOf(kind(b[0]))||a[0].localeCompare(b[0]));return`<h3>${f}</h3><div class="tr th"><span>Topic</span><span>From and to</span><span>Keys</span><span class="c">Workflows</span></div>${L.map(([t,o])=>`<div class="tr" style="--k:var(--${kind(t)})"><button data-t="${o.ex}">${t}</button><span>${[...o.from].join(', ')} → ${[...o.to].join(', ')}</span><code>${[...o.keys].join(', ')}</code><span class="c">${o.w.size}</span></div>`).join('')}`}).join('');
+const find=t=>{q=t;ff='';$('#q').value=q;if(cur)back();location.hash='workflows';show();list();scrollTo(0,0);$('#q').focus()};
+document.querySelector('[data-view=topics]').onclick=e=>{const b=e.target.closest('[data-t]');if(b)find(b.dataset.t)};
+// sections
+function show(){const t=location.hash==='#topics'?'topics':'workflows';document.body.dataset.tab=t;document.querySelectorAll('#tabs a').forEach(a=>a.hash==='#'+t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
+addEventListener('hashchange',show);$('#tabs').onclick=e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();if(cur)back();try{history.pushState(null,'',a.hash)}catch{location.hash=a.hash}show();scrollTo(0,0)};addEventListener('popstate',show);
+list();show();window.__W=W;window.__open=open;window.__back=back;
+}
+
+</script></body></html>

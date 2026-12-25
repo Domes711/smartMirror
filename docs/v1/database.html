@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartMirror database</title>
+<meta name="claude:search" content="Interactive graph of the SmartMirror database. Tables with all their columns are grouped by area and joined by dependency arrows. Click a table or column to highlight its relations and read what it is for, zoom in and out. ER diagram, database schema.">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#0c0e12,#f1f3f6);--mute:light-dark(#555b66,#a8afbb);--line:light-dark(#d5d9e0,#343c48);--soft:light-dark(#f0f2f5,#1b212a);
+--prof:#ffb400;--conf:light-dark(#00a05a,#1a9e63);--scen:light-dark(#0a5cff,#3b7bff);--modu:light-dark(#7a35f0,#8d56f5);--aigr:light-dark(#c2188b,#d13a9d);--alon:light-dark(#5d6470,#67707d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:3px solid var(--ink);outline-offset:1px}code{font:13px ui-monospace,Menlo,monospace}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--line);padding:12px max(16px,2vw);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 28px;align-items:center}
+h1{font-size:21px;font-weight:800;margin:0;line-height:1.2}#in{min-height:46px;display:flex;align-items:center}#in p{margin:0}
+#zo{display:flex;gap:6px}#zo button{min-width:44px;min-height:44px;border:2px solid var(--line);border-radius:22px;background:none;font-weight:700;padding:0 14px}
+#wr{overflow:auto}#sz{margin:auto}
+#er{position:relative;transform-origin:0 0;width:1400px;display:grid;grid-template-columns:repeat(5,216px);justify-content:space-between;padding:58px 30px 34px}
+#er>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.c{display:flex;flex-direction:column;position:relative}
+.z{position:absolute;border-radius:18px;background:color-mix(in srgb,var(--k) 11%,var(--bg))}.z b{position:absolute;left:16px;top:9px;font-size:16px}
+.t{position:relative;z-index:1;border:2px solid var(--k);border-radius:12px;background:var(--bg);overflow:hidden;transition:opacity .15s}
+.t>button{display:block;width:100%;border:0;text-align:left}.h{background:var(--k);color:#fff;padding:8px 12px}.t[data-g=prof] .h{color:#0c0e12}.h b{display:block;font-size:16px;line-height:1.25}.h code{font-size:12px;overflow-wrap:anywhere}
+.r{display:flex!important;align-items:center;gap:6px;min-height:27px;padding:0 10px;background:none;border-top:1px solid var(--line)!important;font:13px ui-monospace,Menlo,monospace}.r span{margin-left:auto;color:var(--mute);font:12.5px Figtree,sans-serif;white-space:nowrap}.r u{text-decoration:none;font:800 10.5px Figtree,sans-serif;border-radius:3px;padding:1px 4px;background:var(--ink);color:var(--bg)}.r u.f{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.r:hover{background:var(--soft)}.r.on{background:color-mix(in srgb,var(--q) 26%,var(--bg));font-weight:700}
+.ls{padding:7px 12px;font:12.5px/1.5 ui-monospace,Menlo,monospace}
+.t.sel{box-shadow:0 0 0 4px var(--ink)}.t.dim{opacity:.25}
+@media(max-width:760px){header{grid-template-columns:minmax(0,1fr) auto}#in{grid-column:1/-1;order:3;font-size:15px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><h1>SmartMirror database</h1><div id="in" role="status"></div><div id="zo"><button data-z="-" aria-label="Zoom out">−</button><button data-z="0">Fit</button><button data-z="+" aria-label="Zoom in">+</button></div></header>
+<div id="wr"><div id="sz"><div id="er"><svg aria-hidden="true"></svg></div></div></div>
+<script>
+{
+const $=s=>document.querySelector(s),id=['id','integer','Unique row number.',0,1],ca=['createdAt','datetime','When the row was created.'],so=['sort','integer','Order.'];
+const P=d=>['profileId','integer',d,['profiles','id']],M=['moduleId','integer','Which catalog module it belongs to.',['module_catalog','id']];
+// title, group, description, columns [name, type, description, reference, key]
+const T={
+monitor_config:['Monitor settings','conf','Brightness, contrast, colours and the delay before the monitor turns off. Each person can have their own. One row is one setting.',[id,P('Whose setting it is. Whatever a person has not set falls back to the default profile.'),['key','text','What is being set, for example brightnessDay.'],['value','JSON','The value, for example 80.']]],
+core_config:['Mirror settings','conf','How long after leaving the mirror dims. Each person can have their own. One row is one setting.',[id,P('Whose setting it is. Whatever a person has not set falls back to the default profile.'),['key','text','What is being set, for example dimTimeoutS.'],['value','JSON','The value, for example 30.']]],
+camera_config:['Camera settings','conf','Rotation, resolution, image and face recognition strictness. One row is one setting.',[id,['key','text','What is being set, for example framerate.'],['value','JSON','The value, for example 15.']]],
+radar_config:['Radar settings','conf','Detection zone, range, smoothing and ignored spots. One row is one setting.',[id,['key','text','What is being set, for example maxRangeMm.'],['value','JSON','The value, for example 6000.']]],
+distance_config:['Distance settings','conf','Threshold, range and averaging of the distance sensor. One row is one setting.',[id,['key','text','What is being set, for example warnCm.'],['value','JSON','The value, for example 30.']]],
+mic_config:['Microphone settings','conf','Device, satellite name, wake word and sensitivity. One row is one setting.',[id,['key','text','What is being set, for example wakeWord.'],['value','JSON','The value, for example ok_nabu.']]],
+speaker_config:['Speaker settings','conf','Audio output and volume. One row is one setting.',[id,['key','text','What is being set, for example volume.'],['value','JSON','The value, for example 60.']]],
+profiles:['Profiles','prof','People the mirror knows.',[['id','integer','Unique profile number. Never reused after deletion.',0,1],['name','text','Name, for display only. Can be changed any time.'],['isDefault','boolean','The profile used for an unrecognized person. Only one can be the default.'],ca]],
+scenes:['Scenes','scen','Scenes of a person and when each one applies. When two overlap, the one that started later wins.',[id,P('Whose scene it is.'),['label','text','Scene name shown in the app.'],['fromCron','text','When the scene starts. Empty for the default scene.'],['toCron','text','When the scene ends. Empty for the default scene, which is shown when no other scene applies.']]],
+scene_modules:['Scene modules','scen','Which modules are in which scene and where on the mirror.',[id,['sceneId','integer','Which scene it belongs to.',['scenes','id']],['profileModuleId','integer','Which of the person\'s modules it is.',['profile_modules','id']],['position','text','Place on the mirror, for example top_left.'],['sort','integer','Order when several modules share one place.']]],
+profile_modules:['Profile modules','scen','Modules a person has added, with their own settings. The same module can be added more than once.',[id,P('Who it belongs to.'),['moduleId','integer','Which catalog module it is.',['module_catalog','id']],['valuesJson','JSON','Module settings. May contain passwords.'],['placement','text','region or overlay.'],ca]],
+module_catalog:['Module catalog','modu','Every module that can be installed.',[id,['moduleName','text','Unique name and folder on disk.'],['labelCs','text','Czech name.'],['labelEn','text','English name.'],['descriptionCs','text','Czech description.'],['descriptionEn','text','English description.'],['category','text','Category.'],['source','text','custom, installed, community or ai.'],['repoUrl','text','Where it is downloaded from.'],['maintainer','text','Author.'],['stars','integer','GitHub stars.'],['installedAt','datetime','When it was installed.'],['aiModuleSessionId','integer','The conversation it was built in. If that is deleted, the reference is only cleared.',['ai_module_sessions','id',1]]]],
+module_fields:['Setting fields','modu','What can be configured on a module. The app builds its form from this.',[id,M,['key','text','Field name.'],['labelCs','text','Czech label.'],['labelEn','text','English label.'],['required','boolean','Whether the field is required.'],['fieldType','text','Kind of field.'],['placeholder','text','Sample value.'],['help','text','Help text.'],['optionsJson','JSON','Choices to pick from.'],so]],
+module_tags:['Tags','modu','Tags for searching the store.',[[...M,1],['tag','text','Tag.',0,1]]],
+module_images:['Images','modu','Addresses of images on the internet.',[id,M,['url','text','Image address.'],['caption','text','Caption.'],so]],
+module_screenshots:['Screenshots','modu','Our own module screenshots stored on disk.',[id,M,['assetPath','text','File on disk.'],['caption','text','Caption.'],so]],
+ai_module_sessions:['AI conversations','aigr','One conversation per module built in the AI workshop.',[id,['status','text','draft while being edited, installed when finished.'],['name','text','Unique module name.'],['description','text','What the module should do, as entered when it was created.'],['claudeSessionId','text','Conversation ID in Claude Code.'],ca]],
+ai_module_messages:['Messages','aigr','Contents of the conversations.',[id,['sessionId','integer','Which conversation it belongs to.',['ai_module_sessions','id']],['role','text','user, assistant or sys.'],['text','text','Message text.'],ca]],
+module_install_jobs:['Install jobs','alon','Not linked to anything, it knows the module only by name.',[['id','text','Unique job identifier.',0,1],['moduleName','text','Module being installed.'],['status','text','Running, done or failed.'],['phase','text','Installation phase.'],['percent','integer','How much is done.'],['startedAt','datetime','Start.'],['finishedAt','datetime','End.'],['error','text','Error text.']]],
+schema_migrations:['Database version','alon','Which structure changes have already run.',[['version','integer','Change number.',0,1],['appliedAt','datetime','When it ran.']]]
+};
+const COL=[[['camera_config',40],['radar_config',24],['monitor_config',24],['core_config',24],['distance_config',24],['mic_config',24],['speaker_config',24]],[['profiles',330],['module_install_jobs',130],['schema_migrations',40]],[['scenes',170],['scene_modules',62],['profile_modules',62]],[['module_catalog',250],['ai_module_sessions',0]],[['module_fields',0],['module_tags',26],['module_images',26],['module_screenshots',26],['ai_module_messages',0]]];
+const L=Object.entries(T).flatMap(([k,t])=>t[3].map(c=>c[3]?{f:k,c:c[0],to:c[3][0],tc:c[3][1],n:c[3][2]}:0).filter(Boolean));
+const ZN=[['conf','Devices',['camera_config','radar_config','monitor_config','core_config','distance_config','mic_config','speaker_config']],['scen','Scenes',['scenes','scene_modules','profile_modules']],['modu','Modules',['module_catalog','module_fields','module_tags','module_images','module_screenshots']],['aigr','AI workshop',['ai_module_sessions','ai_module_messages']]];
+const TX={'scene_modules>scenes':'which scene','scene_modules>profile_modules':'which module','profile_modules>module_catalog':'what'};
+const er=$('#er');let sel=null,sc=null,z=1;
+COL.forEach((l,i)=>{const d=document.createElement('div');d.className='c';d.innerHTML=l.map(([k,m])=>{const[n,g,,cols]=T[k];return`<div class="t" data-t="${k}" data-g="${g}" style="--k:var(--${g});margin-top:${m}px"><button class="h"><b>${n}</b><code>${k}</code></button>${cols.map(c=>`<button class="r" data-c="${c[0]}">${c[4]?'<u>PK</u>':''}${c[3]?'<u class="f">FK</u>':''}${c[0]}${c[0].length<17?`<span>${c[1]}</span>`:''}</button>`).join('')}</div>`}).join('');er.appendChild(d)});
+const el=k=>er.querySelector(`[data-t="${k}"]`),hit=l=>!sel||(sc?(l.f===sel&&l.c===sc)||(l.to===sel&&l.tc===sc):l.f===sel||l.to===sel);
+function place(){ // AI workshop row at the bottom
+ const a=el('ai_module_sessions'),b=el('ai_module_messages');a.style.marginTop=b.style.marginTop='0px';const h=k=>el(k).offsetTop+el(k).offsetHeight,y=Math.max(h('module_catalog'),h('module_screenshots'))+92;a.style.marginTop=y-a.offsetTop+'px';b.style.marginTop=y-b.offsetTop+'px'}
+function draw(){const R=er.getBoundingClientRect(),q=(e,s)=>{const r=(s?e.querySelector(`[data-c="${s}"]`):e).getBoundingClientRect();return{l:(r.left-R.left)/z,r:(r.right-R.left)/z,t:(r.top-R.top)/z,b:(r.bottom-R.top)/z,x:((r.left+r.right)/2-R.left)/z,y:((r.top+r.bottom)/2-R.top)/z}};
+ er.querySelectorAll('.z').forEach(e=>e.remove());for(const[g,n,ks]of ZN){const b=ks.map(k=>q(el(k))),p=14,t=Math.min(...b.map(x=>x.t))-40,l=Math.min(...b.map(x=>x.l))-p,e=document.createElement('div');e.className='z';e.style.cssText=`--k:var(--${g});left:${l}px;top:${t}px;width:${Math.max(...b.map(x=>x.r))+p-l}px;height:${Math.max(...b.map(x=>x.b))+p-t}px`;e.innerHTML=`<b>${n}</b>`;er.prepend(e)}
+ let h='';for(const l of L.map(l=>({...l,on:hit(l)})).sort((a,b)=>a.on-b.on)){const A=q(el(l.f)),B=q(el(l.to)),a=q(el(l.f),l.c),b=q(el(l.to),l.tc),c=l.on?`var(--${T[l.to][1]})`:'var(--line)',w=l.on&&sel?4.5:2.5;let d,e,tx,ty,an='middle';
+  if(Math.abs(A.l-B.l)<20){const up=A.y>B.y,y1=up?A.t:A.b,y2=up?B.b:B.t;d=`M${A.x},${y1}V${y2+(up?9:-9)}`;e=`M${A.x},${y2}l-7,${up?11:-11}h14z`;tx=A.x+11;ty=(y1+y2)/2+5;an='start'}
+  else{const s=B.x>A.x?1:-1,x1=s>0?A.r:A.l,x2=s>0?B.l:B.r,mx=x2-s*28,dy=b.y-a.y,r=Math.min(10,Math.abs(dy)/2)*Math.sign(dy);d=`M${x1},${a.y}H${mx-s*10}Q${mx},${a.y} ${mx},${a.y+r}V${b.y-r}Q${mx},${b.y} ${mx+s*10},${b.y}H${x2-s*9}`;e=`M${x2},${b.y}l${-s*12},-7v14z`;tx=x1+s*18;ty=a.y-8}
+  const t=TX[l.f+'>'+l.to]||(l.to==='profiles'?'who':'');h+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" ${l.n?'stroke-dasharray="7 5"':''}/><path d="${e}" fill="${c}"/>${t&&l.on?`<text x="${tx}" y="${ty}" text-anchor="${an}" font-size="13.5" font-weight="600" fill="var(--ink)">${t}</text>`:''}`}
+ er.querySelector('svg').innerHTML=h}
+function casc(k){const o=[],Q=[k];while(Q.length){const x=Q.shift();for(const l of L)if(l.to===x&&!l.n&&l.f!==k&&!o.includes(l.f)){o.push(l.f);Q.push(l.f)}}return o}
+function ui(){const rel=new Set([sel]);L.filter(hit).forEach(l=>{rel.add(l.f);rel.add(l.to)});
+ for(const k in T){const e=el(k);e.classList.toggle('sel',k===sel);e.classList.toggle('dim',!!sel&&!rel.has(k));e.querySelectorAll('.r').forEach(r=>{const c=r.dataset.c,m=sel&&L.find(l=>hit(l)&&((l.f===k&&l.c===c)||(l.to===k&&l.tc===c)));r.classList.toggle('on',!!m||(k===sel&&c===sc));r.style.setProperty('--q',`var(--${m?T[m.to][1]:T[k][1]})`)})}
+ let t='Click a table or a column. An arrow points to what the table depends on.';
+ if(sel&&sc){const c=T[sel][3].find(c=>c[0]===sc);t=`<b>${T[sel][0]}, <code>${sc}</code></b> ${c[2]}${c[3]?` References ${T[c[3][0]][0]}, column <code>${c[3][1]}</code>.`:''}`}
+ else if(sel){const c=casc(sel);t=`<b>${T[sel][0]}.</b> ${T[sel][2]}${c.length?` Deleting a row also deletes what belongs to it in: ${c.map(k=>T[k][0]).join(', ')}.`:''}`}
+ $('#in').innerHTML=`<p>${t}</p>`;draw()}
+er.onclick=e=>{const t=e.target.closest('.t');if(!t){sel=sc=null;return ui()}const k=t.dataset.t,r=e.target.closest('.r'),c=r?r.dataset.c:null;if(sel===k&&sc===c)sel=sc=null;else{sel=k;sc=c}ui()};
+function zoom(v){z=Math.max(.25,Math.min(1.6,v));er.style.transform=`scale(${z})`;$('#sz').style.width=er.offsetWidth*z+'px';$('#sz').style.height=er.offsetHeight*z+'px';draw()}
+const fit=()=>zoom(Math.min(1.15,$('#wr').clientWidth/er.offsetWidth));
+$('#zo').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.z;v==='0'?fit():zoom(z*(v==='+'?1.2:1/1.2))};
+const start=()=>{place();$('#wr').clientWidth<700?zoom(.8):fit()};ui();start();document.fonts?.ready.then(start);
+let pw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==pw){pw=innerWidth;start()}});
+}
+</script></body></html>
