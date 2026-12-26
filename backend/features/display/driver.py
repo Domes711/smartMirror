@@ -9,13 +9,12 @@ import re
 import subprocess
 from typing import Optional
 
-from features.display.constants import (
-    VCP_BRIGHTNESS, VCP_CONTRAST, VCP_COLOR_PRESET, VCP_RED_GAIN,
-    VCP_GREEN_GAIN, VCP_BLUE_GAIN, VCP_POWER, VCP_DISPLAY_MODE,
-    VCP_CUSTOM_E2, COLOR_PRESETS, DISPLAY_MODES, POWER_MODES,
-)
+from features.display.constants import DISPLAY_MODES, VCP_DISPLAY_MODE
 
 log = logging.getLogger(__name__)
+
+# The monitor ignores commands for a while after it was switched on.
+POWER_ON_WAIT_S = 2
 
 
 def init_monitor() -> None:

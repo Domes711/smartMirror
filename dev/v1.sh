@@ -18,7 +18,7 @@ HASHED_FILE="$VAR_DIR/mosquitto.passwd"
 VENV_DIR="$PWD/dev/.venv"
 
 # Finished features, added step by step.
-FEATURES=(data)
+FEATURES=(data display)
 
 ensure_password() {
   if [ -s "$PASSWORD_FILE" ] && [ -s "$HASHED_FILE" ]; then return; fi
@@ -44,6 +44,8 @@ export_environment() {
   MQTT_PASSWORD="$(cat "$PASSWORD_FILE")"
   export MQTT_PASSWORD
   export PYTHONPATH="$PWD/backend" PYTHONUNBUFFERED=1
+  # Devices a Mac does not have are pretended by the features.
+  export MIRROR_FAKE_HARDWARE="${MIRROR_FAKE_HARDWARE:-1}"
   export PATH="$VENV_DIR/bin:$PATH"
 }
 

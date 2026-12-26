@@ -6,14 +6,20 @@ purpose. Then change both.
 
 import pytest
 
+from features.display.fake_driver import FakeDriver
+from features.display.mqtt import DisplayMqtt
 from shared import topics
+from shared.bus import Bus
 from shared.tests import workflows
+from shared.tests.fake_broker import FakeBroker
 
 SUBSCRIPTIONS = workflows.DATA["subscriptions"]
 
-# feature -> function that returns its Bus with everything registered, not
-# started. A feature is added here in the step that rewrites it.
-FINISHED = {}
+# feature -> function that registers everything on its Bus. A feature is added
+# here in the step that finishes it, `data` in step 10.
+FINISHED = {
+    "display": lambda bus: DisplayMqtt(bus, FakeDriver()),
+}
 
 
 def in_workflows() -> set[str]:
@@ -88,4 +94,6 @@ def test_no_subscription_is_useless():
 
 @pytest.mark.parametrize("feature", FINISHED)
 def test_a_finished_feature_subscribes_to_what_the_workflows_say(feature):
-    assert FINISHED[feature]().subscriptions() == set(SUBSCRIPTIONS[feature])
+    bus = Bus(feature, connection=FakeBroker().connection)
+    FINISHED[feature](bus)
+    assert bus.subscriptions() == set(SUBSCRIPTIONS[feature])

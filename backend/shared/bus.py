@@ -46,6 +46,16 @@ class BusError(Exception):
         self.details = details
 
 
+class Timer:
+    """Returned by Bus.call_later()."""
+    clock: threading.Timer
+    cancelled = False
+
+    def cancel(self) -> None:
+        self.cancelled = True
+        self.clock.cancel()
+
+
 class Bus:
     def __init__(self, feature: str, connection=None):
         """`connection` is replaced in tests, see shared/tests/fake_broker.py."""
@@ -253,6 +263,20 @@ class Bus:
         For timers and for the start, so that they do not meet a handler."""
         self._enqueue(lambda: self._guard(
             f"{self.feature}.{getattr(function, '__name__', '?')}", function, *args))
+
+    def call_later(self, seconds: float, function) -> "Timer":
+        """Like call_soon(), after some time. Cancel it from a handler and it
+        will not run, even when the time has already passed."""
+        timer = Timer()
+
+        def run():
+            if not timer.cancelled:
+                function()
+        run.__name__ = getattr(function, "__name__", "?")
+        timer.clock = threading.Timer(seconds, self.call_soon, [run])
+        timer.clock.daemon = True
+        timer.clock.start()
+        return timer
 
     def _enqueue(self, job) -> None:
         self._begin()

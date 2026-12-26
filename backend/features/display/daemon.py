@@ -1,57 +1,40 @@
 #!/usr/bin/env python3
-"""Display control daemon - entrypoint only.
+"""Entrypoint of the `display` feature: `python3 -m features.display.daemon`.
 
-Starts the MQTT connection (features.display.mqtt) and keeps the process
-alive. All business logic lives in service.py, all hardware I/O in driver.py
-— see backend/README.md and docs/features/refactor_display_feature.md.
+Rules are in service.py, messages in mqtt.py, the monitor in driver.py. With
+MIRROR_FAKE_HARDWARE=1 the monitor is only pretended.
 """
 
 import logging
 import os
-import sys
-import time
+import signal
+import threading
 
-# backend/ on sys.path so `shared` imports the same way from a systemd unit,
-# a test run, or `python3 -m features.display.daemon`.
-sys.path.insert(0, os.path.normpath(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")))
-
-from shared.mqtt_client import MqttClient
 from features.display import driver
+from features.display.fake_driver import FakeDriver
 from features.display.mqtt import DisplayMqtt
+from shared.bus import Bus
 
 logging.basicConfig(
     level=logging.INFO,
-    format='[%(asctime)s] [%(levelname)s] [display] %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S'
+    format="[%(asctime)s] [%(levelname)s] [display] %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
 )
 log = logging.getLogger(__name__)
 
 
-def run() -> None:
-    log.info("Starting display control daemon")
-
-    # The shared client connects asynchronously with retry, so the daemon
-    # survives a broker that starts after it.
-    client = MqttClient("display_daemon")
-    handler = DisplayMqtt(client)
-
-    driver.init_monitor()
-    handler.subscribe_all()
-    client.start()
-    handler.publish_state(force=True)
-
-    try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        log.info("Display control daemon stopped")
-    finally:
-        client.stop()
-
-
 def main() -> int:
-    run()
+    stop = threading.Event()
+    for number in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(number, lambda *_: stop.set())
+
+    is_fake = os.environ.get("MIRROR_FAKE_HARDWARE") == "1"
+    bus = Bus("display")
+    DisplayMqtt(bus, FakeDriver() if is_fake else driver).start()
+    log.info("started%s", " with a pretend monitor" if is_fake else "")
+    stop.wait()
+    bus.stop()
+    log.info("stopped")
     return 0
 
 

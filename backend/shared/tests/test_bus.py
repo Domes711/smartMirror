@@ -210,6 +210,32 @@ def test_call_soon_runs_on_the_thread_of_the_handlers(make, broker):
     assert threads[0] is not threading.current_thread()
 
 
+def test_call_later_runs_after_some_time_unless_cancelled(make, broker):
+    done, finished = [], threading.Event()
+    bus = make("radar")
+    bus.start()
+    bus.call_later(0.01, lambda: done.append("cancelled")).cancel()
+    bus.call_later(0.03, lambda: (done.append("ran"), finished.set()))
+    assert finished.wait(5) and done == ["ran"]
+
+
+def test_a_timer_cancelled_too_late_still_does_not_run(make, broker):
+    """The time has passed and the function already waits in the queue."""
+    done, passed = [], threading.Event()
+    bus = make("radar")
+    bus.start()
+
+    def busy():
+        timer = bus.call_later(0, lambda: done.append(1))
+        timer.clock.join(5)      # now it is in the queue behind this function
+        timer.cancel()
+        passed.set()
+    bus.call_soon(busy)
+    assert passed.wait(5)
+    broker.settle()
+    assert done == []
+
+
 # --------------------------------------------------------------------------- #
 # commands and results
 # --------------------------------------------------------------------------- #
