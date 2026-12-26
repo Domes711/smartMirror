@@ -1,0 +1,223 @@
+"""The gateway as the app sees it: real HTTP, a broker in memory."""
+
+import http.client
+import json
+import threading
+
+import pytest
+
+from features.display.fake_driver import FakeDriver
+from features.display.mqtt import DisplayMqtt
+from features.gateway import mqtt as gateway_mqtt
+from features.gateway.constants import ALLOWED, LIVE, MAX_BODY_SIZE, STATUS_OF_ERROR
+from features.gateway.http import make_server
+from features.gateway.mqtt import GatewayMqtt
+from features.gateway.service import Live
+from shared import topics
+from shared.bus import Bus, BusError
+from shared.tests.fake_broker import FakeBroker
+
+JSON = {"Content-Type": "application/json"}
+
+
+@pytest.fixture
+def broker():
+    return FakeBroker()
+
+
+@pytest.fixture
+def make(broker):
+    buses = []
+
+    def create(feature):
+        buses.append(Bus(feature, connection=broker.connection))
+        return buses[-1]
+    yield create
+    for bus in buses:
+        bus.stop()
+
+
+@pytest.fixture
+def port(make, broker):
+    gateway = GatewayMqtt(make("gateway"), Live())
+    server = make_server("127.0.0.1", 0, gateway)
+    threading.Thread(target=server.serve_forever, args=[0.01], daemon=True).start()
+    gateway.start()
+    broker.settle()
+    yield server.server_address[1]
+    gateway.live.close_all()
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def request_(port):
+    """`request_(method, path, body)` returns (status, body)."""
+    def run(method, path, body=None, headers=JSON):
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        text = body if isinstance(body, (str, bytes, type(None))) else json.dumps(body)
+        connection.request(method, path, text, headers)
+        response = connection.getresponse()
+        run.headers = response.headers
+        result = response.status, json.loads(response.read())
+        connection.close()
+        return result
+    return run
+
+
+@pytest.fixture
+def watch(port):
+    """`watch()` opens /api/live and returns a function that reads one event."""
+    connections = []
+
+    def start():
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        connection.request("GET", "/api/live")
+        connections.append(connection)
+        response = connection.getresponse()
+        assert response.headers["Content-Type"].startswith("text/event-stream")
+
+        def read():
+            kind = response.readline().decode().removeprefix("event: ").strip()
+            data = response.readline().decode().removeprefix("data: ")
+            response.readline()
+            return kind, json.loads(data)
+        return read
+    yield start
+    for connection in connections:
+        connection.close()
+
+
+@pytest.fixture
+def data(make, broker):
+    """A `data` that saves everything except the name `taken`."""
+    def create(payload):
+        if payload.get("name") == "taken":
+            raise BusError("nameTaken")
+        return {"profileId": 2}
+    bus = make("data")
+    bus.on_command("profile-create", create)
+    bus.on_command("config-save", lambda _p: None)
+    bus.start()
+    broker.settle()
+    return bus
+
+
+# --------------------------------------------------------------------------- #
+# commands
+# --------------------------------------------------------------------------- #
+def test_a_command_returns_its_result(request_, data):
+    assert request_("POST", "/api/data/profile-create", {"name": "Eva"}) == (200, {"profileId": 2})
+    assert request_("POST", "/api/data/config-save", {}) == (200, {})
+
+
+def test_a_refused_command_returns_the_code(request_, data):
+    assert request_("POST", "/api/data/profile-create", {"name": "taken"}) == (
+        409, {"error": "nameTaken"})
+
+
+def test_a_command_without_a_result(request_, make, broker):
+    DisplayMqtt(make("display"), FakeDriver()).start()
+    broker.settle()
+    assert request_("POST", "/api/display/active", {"active": True}) == (202, {})
+    broker.settle()
+    assert broker.payloads(topics.state("display"))[-1]["active"] is True
+
+
+def test_a_feature_that_does_not_run_is_refused_at_once(request_, broker, data):
+    broker.crash("data")
+    broker.settle()
+    before = len(broker.sent)
+    assert request_("POST", "/api/data/config-save", {}) == (503, {"error": "offline"})
+    assert len(broker.sent) == before
+
+
+def test_without_the_broker_everything_is_offline(request_, broker, data):
+    broker.shut_down()
+    broker.settle()
+    assert request_("POST", "/api/data/config-save", {}) == (503, {"error": "offline"})
+    broker.start_again()
+    broker.settle()
+    assert request_("POST", "/api/data/config-save", {})[0] == 200
+
+
+def test_a_feature_that_does_not_answer(request_, make, broker, monkeypatch):
+    monkeypatch.setattr(gateway_mqtt, "RESULT_TIMEOUT_S", 0.05)
+    make("data").start()      # online, but without commands
+    broker.settle()
+    assert request_("POST", "/api/data/config-save", {}) == (504, {"error": "timeout"})
+
+
+@pytest.mark.parametrize("path", [
+    "/api/data/catalog-save", "/api/toaster/active", "/api/data/", "/api/data",
+    "/api/data/config-save/more", "/data/config-save", "/", "/api/+/config-save"])
+def test_anything_not_on_the_list_is_refused(request_, broker, data, path):
+    before = len(broker.sent)
+    assert request_("POST", path, {}) == (404, {"error": "notFound"})
+    assert len(broker.sent) == before
+
+
+@pytest.mark.parametrize("status,body,headers", [
+    (400, "{", JSON), (400, "[]", JSON), (400, "", JSON),
+    (400, {"requestId": "a1"}, JSON),
+    (415, "{}", {"Content-Type": "text/plain"}), (415, "{}", {}),
+    (413, "{}", {**JSON, "Content-Length": str(MAX_BODY_SIZE + 1)}),
+    (413, "{}", {**JSON, "Content-Length": "-1"}),
+    (411, "{}", {**JSON, "Content-Length": "x"}),
+])
+def test_a_wrong_body_is_refused(request_, data, status, body, headers):
+    assert request_("POST", "/api/data/config-save", body, headers) == (
+        status, {"error": "invalidInput"})
+
+
+def test_another_website_cannot_use_the_gateway(request_, data):
+    request_("POST", "/api/data/config-save", {})
+    assert "Access-Control-Allow-Origin" not in request_.headers
+
+
+def test_the_table_of_commands_and_errors_is_correct():
+    for feature, commands in ALLOWED.items():
+        for command in commands:
+            topics.command(feature, command)      # raises when it does not exist
+    assert STATUS_OF_ERROR["cameraOffline"] == 503
+
+
+# --------------------------------------------------------------------------- #
+# live
+# --------------------------------------------------------------------------- #
+def test_live_starts_with_everything_known(watch, broker, data):
+    data.state({"profiles": []}, name="profiles")
+    broker.settle()
+    kind, values = watch()()
+    assert kind == "snapshot"
+    assert values == {topics.online("data"): {"online": True},
+                      topics.state("data", "profiles"): {"profiles": []}}
+
+
+def test_every_app_sees_the_changes(watch, broker, data):
+    apps = [watch(), watch()]
+    for read in apps:
+        read()
+    broker.crash("data")
+    for read in apps:
+        assert read() == ("message", {"topic": topics.online("data"),
+                                      "payload": {"online": False}})
+
+
+def test_live_never_shows_passwords_or_results(watch, request_, broker, data):
+    read = watch()
+    read()
+    broker.publish(topics.config("scenes"), {"password": "secret"})
+    request_("POST", "/api/data/profile-create", {"name": "Eva"})
+    data.event("changed", {"what": "scenes"})
+    broker.settle()
+    # The first thing that arrives is what was sent last.
+    assert read() == ("message", {"topic": topics.event("data", "changed"),
+                                  "payload": {"what": "scenes"}})
+
+
+def test_no_live_pattern_matches_the_scenes_or_a_result():
+    for topic in (topics.config("scenes"), topics.result("data", "scenes-get"),
+                  topics.command("data", "profile-module-add"),
+                  topics.stream("ai_modules", "setup/x1")):
+        assert not any(topics.matches(pattern, topic) for pattern in LIVE)

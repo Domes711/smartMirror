@@ -59,7 +59,13 @@ class Timer:
 class Bus:
     def __init__(self, feature: str, connection=None):
         """`connection` is replaced in tests, see shared/tests/fake_broker.py."""
+        if feature not in topics.FEATURES and feature != topics.GATEWAY:
+            raise ValueError(f"unknown feature: {feature}")
         self.feature = feature
+        # The gateway does not say whether it runs, nobody asks for it.
+        self._online_topic = (None if feature == topics.GATEWAY
+                              else topics.online(feature))
+        self._lost_handler = None
         self._lock = threading.RLock()
         self._handlers = []             # (topic pattern, function(topic, payload))
         self._commands = {}             # name -> (handler, own_thread, after)
@@ -76,7 +82,8 @@ class Bus:
                                         name=f"bus-{feature}")
         self._connection = (connection or _Connection)(
             client_id=f"smartmirror-{feature}",
-            last_will=(topics.online(feature), _encode({"online": False})),
+            last_will=(self._online_topic and (
+                self._online_topic, _encode({"online": False}))),
             on_ready=self._on_ready, on_lost=self._on_lost,
             on_message=self._on_message)
 
@@ -109,6 +116,12 @@ class Bus:
         """Commands of another feature that request() will be used for."""
         self._check_not_started()
         self._answers |= {topics.result(feature, name) for name in names}
+
+    def on_lost(self, handler) -> None:
+        """`handler()` when the broker disappeared. What it has said so far
+        does not have to be true any more."""
+        self._check_not_started()
+        self._lost_handler = handler
 
     def subscriptions(self) -> set[str]:
         patterns = {pattern for pattern, _ in self._handlers} | self._answers
@@ -210,17 +223,19 @@ class Bus:
 
     def _on_ready(self) -> None:
         """Subscribed, for the first time or after an outage."""
-        online = topics.online(self.feature)
         with self._lock:
             self._ready = True
-            self._connection.publish(online, _encode({"online": True}),
-                                     retain=True, qos=1)
+            if self._online_topic:
+                self._connection.publish(self._online_topic, _encode({"online": True}),
+                                         retain=True, qos=1)
             for topic, text in self._retained.items():
                 self._connection.publish(topic, text, retain=True, qos=1)
 
     def _on_lost(self) -> None:
         with self._lock:
             self._ready = False
+        if self._lost_handler:
+            self.call_soon(self._lost_handler)
 
     # ----------------------------------------------------------------------- #
     # receiving, on the network thread
@@ -408,7 +423,8 @@ class _Connection(MqttClient):
         if os.environ.get("MQTT_USERNAME"):
             self._client.username_pw_set(os.environ["MQTT_USERNAME"],
                                          os.environ.get("MQTT_PASSWORD"))
-        self._client.will_set(last_will[0], last_will[1], qos=1, retain=True)
+        if last_will:
+            self._client.will_set(*last_will, qos=1, retain=True)
         self._client.on_subscribe = self._on_subscribe
         # No limit, so that everything unconfirmed is sent again at once
         # after an outage, see _on_connect().
@@ -420,7 +436,7 @@ class _Connection(MqttClient):
 
     def stop(self) -> None:
         """The broker does not send the last will after a normal disconnect."""
-        if self.connected:
+        if self.connected and self._last_will:
             info = self.publish(*self._last_will, retain=True)
             try:
                 info.wait_for_publish(STOP_TIMEOUT_S)

@@ -276,7 +276,7 @@ New and rewritten features have the same files and the same split as the current
 
 ### `gateway`
 
-**Where:** `backend/gateway.py`, best split into a package `backend/gateway/`. It is the only thing the app can reach.
+**Where:** `backend/features/gateway/`, with the same structure as a feature. The old `backend/gateway.py` stays until step 24. It is the only thing the app can reach.
 
 - **It remembers** the last value of every `online`, `state` and `config` topic it subscribes to.
 - **It never subscribes to `scenes/config/set`**, because of the passwords inside.
@@ -284,11 +284,11 @@ New and rewritten features have the same files and the same split as the current
 - **Results go only to whoever asked**, never to `/api/live`.
 - **When a feature is offline**, refuse a command for it at once with `offline`.
 
-A proposal for the HTTP side. The app is not written yet, so names can still change:
+A proposal for the HTTP side. The app is not written yet, so names can still change. There are no CORS headers and a command must be sent as `application/json`, so that another website cannot control the mirror:
 
 | Request | Meaning |
 |---|---|
-| `GET /api/live` | Server-sent events. The first event `snapshot` holds everything remembered, each following one is `{"topic","payload"}`. |
+| `GET /api/live` | Server-sent events. The first event `snapshot` holds everything remembered as `{topic: payload}`, each following one is `message` with `{"topic","payload"}`. When the broker disappears, an empty `snapshot` comes. |
 | `POST /api/{feature}/{command}` | Sends the command. The body is the payload without `requestId`. Only commands on a fixed list are allowed. |
 | `GET /api/photos/{photoId}` | A photo, decoded from `camera/result/photo-get`. |
 | `GET /api/modules/assets/{file}` | A picture of a module. |

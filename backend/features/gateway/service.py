@@ -1,0 +1,79 @@
+"""Rules of the gateway: what it remembers, who gets it and what is allowed.
+
+Knows nothing about MQTT or HTTP.
+"""
+
+import queue
+import threading
+
+from features.gateway.constants import ALLOWED, MAX_WAITING_MESSAGES
+from shared import topics
+
+
+class Live:
+    """The last value of everything, and the apps that watch it.
+
+    Each app gets a snapshot first and then every message after it. Nothing is
+    missing and nothing comes twice, both happen under one lock.
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._values = {}       # topic -> payload
+        self._apps = set()      # queues of ("snapshot" | "message" | None, data)
+
+    def take(self, topic: str, payload: dict) -> None:
+        with self._lock:
+            if topics.kind(topic) in topics.RETAINED:
+                self._values[topic] = payload
+            self._send("message", {"topic": topic, "payload": payload})
+
+    def forget(self) -> None:
+        """The broker disappeared. The apps must not show old values as true."""
+        with self._lock:
+            self._values.clear()
+            self._send("snapshot", {})
+
+    def is_online(self, feature: str) -> bool:
+        with self._lock:
+            return self._values.get(topics.online(feature), {}).get("online") is True
+
+    def open(self) -> queue.Queue:
+        """A new app. Read from the queue until None."""
+        app = queue.Queue(MAX_WAITING_MESSAGES)
+        with self._lock:
+            app.put(("snapshot", dict(self._values)))
+            self._apps.add(app)
+        return app
+
+    def close(self, app: queue.Queue) -> None:
+        with self._lock:
+            self._apps.discard(app)
+
+    def close_all(self) -> None:
+        with self._lock:
+            for app in list(self._apps):
+                self._disconnect(app)
+
+    def _send(self, kind: str, data: dict) -> None:
+        for app in list(self._apps):
+            try:
+                app.put_nowait((kind, data))
+            except queue.Full:
+                self._disconnect(app)
+
+    def _disconnect(self, app: queue.Queue) -> None:
+        self._apps.discard(app)
+        while True:      # make room for the end, the rest is useless
+            try:
+                app.put_nowait((None, None))
+                return
+            except queue.Full:
+                try:
+                    app.get_nowait()
+                except queue.Empty:
+                    pass
+
+
+def is_allowed(feature: str, command: str) -> bool:
+    return command in ALLOWED.get(feature, ())

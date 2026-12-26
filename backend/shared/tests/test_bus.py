@@ -103,6 +103,26 @@ def test_a_feature_works_again_after_a_restart_of_the_broker(make, broker, data)
     assert broker.payloads(SAVED) == [{"requestId": "a1", "status": "done"}]
 
 
+def test_the_gateway_does_not_say_it_is_online(make, broker):
+    bus = make("gateway")
+    bus.start()
+    broker.settle()
+    broker.crash("gateway")
+    broker.settle()
+    assert broker.sent == []
+
+
+def test_a_feature_learns_that_the_broker_disappeared(make, broker):
+    lost = []
+    bus = make("gateway")
+    bus.on_lost(lambda: lost.append(1))
+    bus.start()
+    broker.settle()
+    broker.shut_down()
+    broker.settle()
+    assert lost == [1]
+
+
 # --------------------------------------------------------------------------- #
 # sending
 # --------------------------------------------------------------------------- #
@@ -471,6 +491,8 @@ def test_a_command_on_its_own_thread_does_not_block_the_others(make, broker):
 # mistakes in the code are found at once
 # --------------------------------------------------------------------------- #
 def test_mistakes_in_a_feature_are_errors(make):
+    with pytest.raises(ValueError):
+        make("toaster")
     bus = make("presence")
     with pytest.raises(ValueError):
         bus.on_config(print)             # presence has no settings

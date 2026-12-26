@@ -71,6 +71,10 @@ FEATURES = {
 }
 
 
+# Uses the bus, but has no topics of its own.
+GATEWAY = "gateway"
+
+
 # --------------------------------------------------------------------------- #
 # making topics
 # --------------------------------------------------------------------------- #
@@ -105,9 +109,14 @@ def stream(feature: str, name: str = "") -> str:
     return _topic(feature, "stream", name, _table(feature).streams)
 
 
+def pattern(feature: str, kind: str, name: str = "") -> str:
+    """For subscriptions, with `+` for any feature or any name."""
+    return "/".join(part for part in (PREFIX, feature, kind, name) if part)
+
+
 def all_commands(feature: str) -> str:
     """The subscription of a feature to its own commands."""
-    return f"{PREFIX}/{feature}/command/+"
+    return pattern(feature, "command", "+")
 
 
 def _table(feature: str) -> Feature:
@@ -119,7 +128,7 @@ def _table(feature: str) -> Feature:
 def _topic(feature: str, kind: str, name: str, allowed: tuple) -> str:
     if feature not in FEATURES or not any(matches(a, name) for a in allowed):
         raise ValueError(f"no such topic: {feature}/{kind}/{name}")
-    return "/".join(part for part in (PREFIX, feature, kind, name) if part)
+    return pattern(feature, kind, name)
 
 
 # --------------------------------------------------------------------------- #

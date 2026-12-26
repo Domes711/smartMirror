@@ -1,6 +1,6 @@
 #!/bin/bash
-# dev/v1.sh — the new version on this machine: its broker and every feature
-# that is already finished. The old version is started by dev/run.sh, both can
+# dev/v1.sh — the new version on this machine: its broker, every feature that
+# is already finished and the dev app, a page for trying them out. The old version is started by dev/run.sh, both can
 # run at once.
 #
 #   dev/v1.sh                      start everything, Ctrl+C stops it
@@ -18,7 +18,7 @@ HASHED_FILE="$VAR_DIR/mosquitto.passwd"
 VENV_DIR="$PWD/dev/.venv"
 
 # Finished features, added step by step.
-FEATURES=(data display)
+FEATURES=(data display gateway)
 
 ensure_password() {
   if [ -s "$PASSWORD_FILE" ] && [ -s "$HASHED_FILE" ]; then return; fi
@@ -44,6 +44,8 @@ export_environment() {
   MQTT_PASSWORD="$(cat "$PASSWORD_FILE")"
   export MQTT_PASSWORD
   export PYTHONPATH="$PWD/backend" PYTHONUNBUFFERED=1
+  # The old gateway has port 8000.
+  export GATEWAY_PORT=8100
   # Devices a Mac does not have are pretended by the features.
   export MIRROR_FAKE_HARDWARE="${MIRROR_FAKE_HARDWARE:-1}"
   export PATH="$VENV_DIR/bin:$PATH"
@@ -84,6 +86,13 @@ start_all() {
     PIDS+=("$!")
     echo "feature     $feature"
   done
+  if [ ! -d dev/frontend/node_modules ]; then
+    (cd dev/frontend && npm install --no-audit --no-fund)
+  fi
+  (cd dev/frontend && exec ./node_modules/.bin/vite) >"$LOG_DIR/dev-app.log" 2>&1 &
+  PIDS+=("$!")
+  echo "dev app     http://localhost:5174"
+  echo "gateway     http://127.0.0.1:$GATEWAY_PORT"
   echo "logs        $LOG_DIR"
   echo "messages    dev/v1.sh watch"
   echo "Ctrl+C stops everything"

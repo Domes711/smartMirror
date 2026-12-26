@@ -1,16 +1,15 @@
 {
-  "name": "smartmirror-hw-sim",
+  "name": "smartmirror-dev-app",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Hardware simulator for local dev — standalone page that fakes the HW-owning backend features (radar/distance/camera/display) over MQTT, for use with dev/run.sh.",
+  "description": "A page for trying out the new version during development. Talks only to the gateway. Started by dev/v1.sh.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "mqtt": "^5.10.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

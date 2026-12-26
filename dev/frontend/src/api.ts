@@ -1,0 +1,83 @@
+// Everything the page knows about the gateway: the live data and commands.
+import { useEffect, useState } from "react";
+
+export type Payload = Record<string, unknown>;
+export type Topics = Record<string, Payload>;
+
+export interface LogEntry {
+  id: number;
+  time: string;
+  topic: string;
+  payload: Payload;
+}
+
+export interface Live {
+  /** Whether the gateway answers. */
+  connected: boolean;
+  /** The last value of every topic that has one. */
+  topics: Topics;
+  log: LogEntry[];
+}
+
+export type Result = { ok: true; data: Payload } | { ok: false; error: string };
+
+const MAX_LOG = 300;
+const RETRY_MS = 1500;
+const REMEMBERED = ["online", "config", "state"];
+
+const kindOf = (topic: string) => topic.split("/")[2];
+
+export function useLive(): Live {
+  const [live, setLive] = useState<Live>({ connected: false, topics: {}, log: [] });
+
+  useEffect(() => {
+    let source: EventSource;
+    let retry: number | undefined;
+    let nextId = 0;
+
+    const open = () => {
+      source = new EventSource("/api/live");
+      source.addEventListener("snapshot", (event) => {
+        const topics: Topics = JSON.parse(event.data);
+        setLive((l) => ({ ...l, connected: true, topics }));
+      });
+      source.addEventListener("message", (event) => {
+        const { topic, payload } = JSON.parse(event.data);
+        const entry = { id: nextId++, time: new Date().toLocaleTimeString("cs"), topic, payload };
+        setLive((l) => ({
+          connected: true,
+          topics: REMEMBERED.includes(kindOf(topic)) ? { ...l.topics, [topic]: payload } : l.topics,
+          log: [...l.log, entry].slice(-MAX_LOG),
+        }));
+      });
+      // The browser gives up when the gateway does not run, so try again here.
+      source.onerror = () => {
+        source.close();
+        setLive((l) => ({ ...l, connected: false, topics: {} }));
+        retry = window.setTimeout(open, RETRY_MS);
+      };
+    };
+
+    open();
+    return () => {
+      window.clearTimeout(retry);
+      source.close();
+    };
+  }, []);
+
+  return live;
+}
+
+export async function send(feature: string, command: string, payload: Payload): Promise<Result> {
+  try {
+    const response = await fetch(`/api/${feature}/${command}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    return response.ok ? { ok: true, data } : { ok: false, error: data.error };
+  } catch {
+    return { ok: false, error: "gateway neodpovídá" };
+  }
+}

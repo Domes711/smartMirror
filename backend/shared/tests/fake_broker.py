@@ -53,9 +53,10 @@ class FakeBroker:
         """The process died, so the broker sends its last will."""
         def crash():
             for client in self._clients:
-                if client.connected and client.last_will[0] == topics.online(feature):
+                if client.connected and client.bus.feature == feature:
                     self._disconnect(client)
-                    self._deliver(client.bus.feature, *client.last_will, True, 1)
+                    if client.last_will:
+                        self._deliver(feature, *client.last_will, True, 1)
         self.run(crash)
 
     def shut_down(self) -> None:
@@ -166,7 +167,7 @@ class _FakeConnection:
 
     def stop(self):
         def stop():
-            if self.connected:
+            if self.connected and self.last_will:
                 self.broker._deliver(self.bus.feature, *self.last_will, True, 1)
             self.started = self.connected = False
         self.broker.run(stop)
