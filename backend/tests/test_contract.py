@@ -6,6 +6,7 @@ purpose. Then change both.
 
 import pytest
 
+from features.data.mqtt import DataMqtt
 from features.display.fake_driver import FakeDriver
 from features.display.mqtt import DisplayMqtt
 from shared import topics
@@ -16,8 +17,9 @@ from shared.tests.fake_broker import FakeBroker
 SUBSCRIPTIONS = workflows.DATA["subscriptions"]
 
 # feature -> function that registers everything on its Bus. A feature is added
-# here in the step that finishes it, `data` in step 10.
+# here in the step that finishes it.
 FINISHED = {
+    "data": DataMqtt,
     "display": lambda bus: DisplayMqtt(bus, FakeDriver()),
 }
 

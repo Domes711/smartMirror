@@ -1,6 +1,6 @@
 // The monitor: what it really shows, and the settings of the shown profile.
 import { useEffect, useState } from "react";
-import type { Topics } from "../api";
+import { isOnline, type Topics } from "../api";
 import { Card, Toggle, useCommand } from "../ui";
 
 // setting -> [label, the same thing in display/state]
@@ -13,29 +13,29 @@ const SLIDERS: Record<string, [string, string]> = {
 };
 
 /** Sends the value when it is released, not on every move. */
-function Slider({ label, value, disabled, onDone }: {
+function Slider({ label, value, onDone }: {
   label: string;
-  value: number;
-  disabled: boolean;
+  /** Undefined when nobody set it and the monitor is off. */
+  value: number | undefined;
   onDone: (value: number) => void;
 }) {
-  const [shown, setShown] = useState(value);
-  useEffect(() => setShown(value), [value]);
-  const done = () => shown !== value && onDone(shown);
+  const [shown, setShown] = useState(value ?? 0);
+  useEffect(() => setShown(value ?? 0), [value]);
+  const done = () => value !== undefined && shown !== value && onDone(shown);
   return (
     <label className="slider">
       <span>{label}</span>
-      <input type="range" min={0} max={100} value={shown} disabled={disabled}
+      <input type="range" min={0} max={100} value={shown} disabled={value === undefined}
         onChange={(e) => setShown(Number(e.target.value))}
         onPointerUp={done} onKeyUp={done} onBlur={done} />
-      <output>{shown}</output>
+      <output>{value === undefined ? "?" : shown}</output>
     </label>
   );
 }
 
 export function Display({ topics }: { topics: Topics }) {
   const { run, error } = useCommand();
-  const online = topics["smartmirror/display/online"]?.online === true;
+  const online = isOnline(topics, "display");
   const state = topics["smartmirror/display/state"] ?? {};
   const config = topics["smartmirror/display/config/set"];
   const active = online && state.active === true;
@@ -55,8 +55,8 @@ export function Display({ topics }: { topics: Topics }) {
         {active ? `skutečný jas ${state.brightness ?? "?"} %` : "zhasnuto"}
       </div>
       {Object.entries(SLIDERS).map(([key, [label, real]]) => (
-        <Slider key={key} label={label} disabled={!config}
-          value={Number(config?.[key] ?? state[real] ?? 0)}
+        <Slider key={key} label={label}
+          value={(config?.[key] ?? state[real]) as number | undefined}
           onDone={(value) => run("data", "config-save", {
             device: "display", profileId: config.profileId, values: { [key]: value },
           })} />

@@ -415,6 +415,7 @@ Not linked to anything, it knows the module only by name.
 | `error` | text | yes | Error text. |
 
 - Deliberately has no foreign key, so a failed install can still be shown after its catalog row is gone.
+- One row per installation: when it started, how it ended and why it failed. `status` is `running`, `done` or `failed`. Progress is not stored, `phase` and `percent` stay empty.
 
 #### `schema_migrations`
 
@@ -525,7 +526,7 @@ These are the functions of `service.py`. Each one returns plain data and raises 
 |---|---|---|---|
 | `config-save` | `device`, `profileId`, `values` | Adds or updates the sent keys and leaves the others alone. `profileId` is required for `display` and `core` and refused for the rest. | nothing |
 | `config-reset` | `device`, `profileId` | Deletes the rows, see [Default settings](#default-settings). | nothing |
-| none | `device`, `profileId` | Resolves the full configuration for `config/set`. | the settings |
+| `config-get` | `device`, `profileId` | Resolves the full configuration. Also used for `config/set`. | `values` |
 
 `device` is the name of the feature: `camera`, `radar`, `distance`, `mic`, `speaker`, `display` or `core`.
 
@@ -825,6 +826,5 @@ Run the tests with `python3 -m pytest` in `backend/`. Every test must use its ow
 
 Do not decide these yourself. Build what is written above, and expect a change if the owner says otherwise.
 
-- **`module_install_jobs`** stays, as a log of installs and their errors. It is not decided how it gets filled: no workflow sends the installs to `data` yet. Decide it before step 10. Until then create the table and leave it empty.
 - **Uninstalling a `custom` module** is not decided. It would come back from the seed on the next start. Until then refuse it with `invalidInput`.
 - **`speaker_config`**: it is not decided whether the volume is shared or personal. For now it is shared.

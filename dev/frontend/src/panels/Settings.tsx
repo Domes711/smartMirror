@@ -1,9 +1,11 @@
-// Settings of every device as data sends them. Each value can be changed.
+// Settings of every device, for display and core of any person. Each value can
+// be changed.
 import { useEffect, useState } from "react";
-import type { Payload, Topics } from "../api";
-import { Card, Toggle, useCommand } from "../ui";
+import { profilesOf, type Payload, type Topics } from "../api";
+import { Card, ProfileSelect, Toggle, useCommand, useProfile, useQuery } from "../ui";
 
 const DEVICES = ["display", "core", "camera", "radar", "distance", "mic", "speaker"];
+const PER_PROFILE = ["display", "core"];
 
 /** Texts are written as they are, everything else as JSON. */
 function Value({ name, value, onSave }: {
@@ -35,28 +37,39 @@ function Value({ name, value, onSave }: {
 
 export function Settings({ topics }: { topics: Topics }) {
   const [device, setDevice] = useState(DEVICES[0]);
+  const [saved, setSaved] = useState(0);
   const { run, error } = useCommand();
-  const { profileId, ...values }: Payload = topics[`smartmirror/${device}/config/set`] ?? {};
-  // Only display and core have settings of a person.
-  const owner = profileId === undefined ? {} : { profileId };
+  const profiles = profilesOf(topics);
+  const [profileId, setProfileId] = useProfile(profiles);
+  const personal = PER_PROFILE.includes(device);
+  const owner = personal ? { profileId } : {};
+  // Asked for again after a save here and when data sends new settings.
+  const settings = topics[`smartmirror/${device}/config/set`];
+  const answer = useQuery("data", "config-get", settings ? { device, ...owner } : null,
+    `${saved} ${JSON.stringify(settings)}`);
+  const values = (answer?.values ?? {}) as Payload;
+  const change = async (command: string, payload: Payload) => {
+    if (await run("data", command, { device, ...owner, ...payload })) setSaved((n) => n + 1);
+  };
 
   return (
-    <Card title="Nastavení" note={profileId === undefined ? "společné pro všechny" : `profil ${profileId}`}>
+    <Card title="Nastavení" note={personal ? "každý má svoje" : "společné pro všechny"}>
       <div className="row">
         <select value={device} aria-label="Zařízení" onChange={(e) => setDevice(e.target.value)}>
           {DEVICES.map((name) => <option key={name}>{name}</option>)}
         </select>
-        <button type="button" onClick={() => run("data", "config-reset", { device, ...owner })}>
+        {personal && <ProfileSelect profiles={profiles} value={profileId} onChange={setProfileId} />}
+        <button type="button" onClick={() => change("config-reset", {})}>
           Výchozí hodnoty
         </button>
       </div>
       <dl className="values">
         {Object.entries(values).map(([key, value]) => (
-          <div key={`${device}.${key}`}>
+          <div key={`${device}.${personal && profileId}.${key}`}>
             <dt>{key}</dt>
             <dd>
-              <Value name={key} value={value} onSave={(changed) =>
-                run("data", "config-save", { device, ...owner, values: { [key]: changed } })} />
+              <Value name={key} value={value}
+                onSave={(changed) => change("config-save", { values: { [key]: changed } })} />
             </dd>
           </div>
         ))}

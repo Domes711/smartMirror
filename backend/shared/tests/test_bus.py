@@ -230,6 +230,31 @@ def test_call_soon_runs_on_the_thread_of_the_handlers(make, broker):
     assert threads[0] is not threading.current_thread()
 
 
+def test_work_aside_can_return_to_the_thread_of_the_feature(make, broker):
+    threads, results = [], []
+    bus = make("radar")
+    bus.start()
+
+    def here(value):
+        threads.append(threading.current_thread())
+        if value is None:
+            raise BusError("notFound")
+        return value
+
+    def aside():
+        threads.append(threading.current_thread())
+        results.append(bus.call_and_wait(lambda: here(5)))
+        with pytest.raises(BusError, match="notFound"):
+            bus.call_and_wait(lambda: here(None))
+        results.append("end")
+    bus.call_soon(here, 1)
+    bus.run_aside(aside)
+    broker.settle()
+    assert results == [5, "end"]
+    worker = [t for t in threads if t.name == "bus-radar"]
+    assert len(worker) == 3 and len(set(threads)) == 2
+
+
 def test_call_later_runs_after_some_time_unless_cancelled(make, broker):
     done, finished = [], threading.Event()
     bus = make("radar")

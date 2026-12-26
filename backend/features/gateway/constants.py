@@ -8,7 +8,11 @@ from shared import topics
 # Commands the app may send. Everything else is refused. Each step of
 # docs/v1/plan.md adds what its panel in the dev app needs.
 ALLOWED = {
-    "data": ("config-save", "config-reset", "profile-create", "profile-update"),
+    "data": (
+        "config-get", "config-save", "config-reset",
+        "profile-create", "profile-update", "profile-delete",
+        "message-add", "message-list", "message-delete",
+        "catalog-list", "catalog-get"),
     "display": ("active",),
 }
 

@@ -171,6 +171,7 @@ New and rewritten features have the same files and the same split as the current
 - **`scenes/config/set`** always contains the scenes and modules of all profiles, but only modules that are installed.
 - **After a save** send the result first, then the new `config/set`, then `event/changed`. `module-uninstall` is the exception: send the new `scenes/config/set` before the result, so the mirror stops using the module before its folder is deleted. For `profile-delete` send the new `state/profiles` before the result, as in the workflow.
 - **Messages for people** follow the rules under *Showing a message* in `database.md`. Check for waiting messages when `core/state` or `display/state` changes and after `message-add`.
+- **The log of installations** is filled from `modules/state/install/{moduleName}`: a row when it starts, and how it ended. The message stays in the broker, so an end without a start is an old one and is ignored.
 - **Deleting a profile** asks the camera first. If `camera/online` is false or no answer comes, return `cameraOffline` and delete nothing.
 - **All writes** go through one thread.
 
@@ -241,6 +242,7 @@ New and rewritten features have the same files and the same split as the current
 
 **Where:** `backend/features/modules/`. The catalog moves to `data`, what stays is everything about the disk.
 
+- `state/install/{moduleName}` always starts with `running`, even when the installation fails right away.
 - `modules/state` lists the folders in `MagicMirror/modules/` and the built-in ones in `MagicMirror/defaultmodules/`. Send it on start and after every change.
 - `install` and `description` first ask `data/command/catalog-get`. Keep the current checks: a valid folder name, only `https` addresses on GitHub and GitLab, clean up after a failure.
 - `uninstall` first asks `data/command/module-uninstall`. Delete the folder only after the answer `done`, and pass a refusal on unchanged.
@@ -383,6 +385,5 @@ Do not decide these yourself. Build what is written here and in the workflows, a
 | `layoutVersion` may stay only in `scenes/state` | Keep it in both. It must change with every change of content and must not repeat after a restart, so `data` calculates it from the content instead of counting |
 | What the speaker plays, and whether the volume is shared | Only the settings, shared by everyone |
 | `core` may be renamed to `mirror` | Use `core` |
-| How `module_install_jobs`, the log of installs and their errors, gets filled. Decide before step 10 | Create the table and leave it empty |
 | Whether `config/set` stays in the broker | It stays, all workflows count on it |
 | Uninstalling a module that ships with the project | Refuse it with `invalidInput` |

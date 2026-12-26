@@ -1,19 +1,12 @@
-// People the mirror knows. Deleting comes in step 10, it needs the camera.
+// People the mirror knows. Deleting works only while the camera runs, it has
+// their photos.
 import { useState, type FormEvent } from "react";
-import type { Topics } from "../api";
+import { isOnline, profilesOf, type Profile, type Topics } from "../api";
 import { Card, useCommand } from "../ui";
-
-interface Profile {
-  profileId: number;
-  name: string;
-  isDefault: boolean;
-  createdAt: string;
-}
 
 export function Profiles({ topics }: { topics: Topics }) {
   const [name, setName] = useState("");
   const { run, error } = useCommand();
-  const profiles = (topics["smartmirror/data/state/profiles"]?.profiles ?? []) as Profile[];
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
@@ -24,15 +17,21 @@ export function Profiles({ topics }: { topics: Topics }) {
     if (changed !== null) run("data", "profile-update", { profileId: profile.profileId, name: changed });
   };
 
+  const remove = (profile: Profile) => {
+    if (window.confirm(`Smazat profil ${profile.name} i s fotkami, scénami a vzkazy?`))
+      run("data", "profile-delete", { profileId: profile.profileId });
+  };
+
   return (
-    <Card title="Profily" online={topics["smartmirror/data/online"]?.online === true}>
+    <Card title="Profily" online={isOnline(topics, "data")}>
       <ul className="profiles">
-        {profiles.map((p) => (
+        {profilesOf(topics).map((p) => (
           <li key={p.profileId}>
             <code>{p.profileId}</code>
             <strong>{p.name}</strong>
             <span className="note">{p.isDefault ? "výchozí" : new Date(p.createdAt).toLocaleString("cs")}</span>
             <button type="button" onClick={() => rename(p)}>Přejmenovat</button>
+            <button type="button" onClick={() => remove(p)}>Smazat</button>
           </li>
         ))}
       </ul>

@@ -1,14 +1,16 @@
 // A page for trying out what is finished. Every step of docs/v1/plan.md that
 // has something to try adds a panel here.
 import { useLive } from "./api";
+import { Catalog } from "./panels/Catalog";
 import { Display } from "./panels/Display";
 import { Features } from "./panels/Features";
 import { Messages } from "./panels/Messages";
+import { People } from "./panels/People";
 import { Profiles } from "./panels/Profiles";
 import { Settings } from "./panels/Settings";
 
 export default function App() {
-  const { connected, topics, log } = useLive();
+  const { connected, topics, changes, log } = useLive();
   return (
     <main>
       <header className="top">
@@ -24,6 +26,8 @@ export default function App() {
           <Display topics={topics} />
           <Profiles topics={topics} />
           <Settings topics={topics} />
+          <People topics={topics} changes={changes} />
+          <Catalog topics={topics} changes={changes} />
         </div>
         <Messages log={log} />
       </div>

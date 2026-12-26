@@ -279,6 +279,36 @@ class Bus:
         self._enqueue(lambda: self._guard(
             f"{self.feature}.{getattr(function, '__name__', '?')}", function, *args))
 
+    def call_and_wait(self, function):
+        """Run on the thread of the feature and return the result, from a
+        handler with own_thread that needs to be there for a moment."""
+        if threading.current_thread() is self._worker:
+            return function()
+        answer = queue.SimpleQueue()
+
+        def run():
+            try:
+                answer.put((function(), None))
+            except Exception as e:  # noqa: BLE001
+                answer.put((None, e))
+        self.call_soon(run)
+        result, error = answer.get()
+        if error:
+            raise error
+        return result
+
+    def run_aside(self, function) -> None:
+        """Run on a new thread, for long work and for waiting."""
+        name = getattr(function, "__name__", "?")
+        self._begin()
+
+        def run():
+            try:
+                self._guard(f"{self.feature}.{name}", function)
+            finally:
+                self._finish()
+        threading.Thread(target=run, daemon=True, name=f"{self.feature}-{name}").start()
+
     def call_later(self, seconds: float, function) -> "Timer":
         """Like call_soon(), after some time. Cancel it from a handler and it
         will not run, even when the time has already passed."""
@@ -335,18 +365,11 @@ class Bus:
         def run():
             self._answer(name, topic, handler, after, payload, request_id)
 
-        if not own_thread:
+        run.__name__ = name
+        if own_thread:
+            self.run_aside(run)
+        else:
             run()
-            return
-        self._begin()
-
-        def run_and_finish():
-            try:
-                run()
-            finally:
-                self._finish()
-        threading.Thread(target=run_and_finish, daemon=True,
-                         name=f"{self.feature}-{name}").start()
 
     def _is_repeated(self, name: str, request_id: str) -> bool:
         """The broker may deliver a command twice. The second one gets the

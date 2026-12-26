@@ -16,7 +16,16 @@ export interface Live {
   connected: boolean;
   /** The last value of every topic that has one. */
   topics: Topics;
+  /** How many times data said that something changed, for loading it again. */
+  changes: Record<string, number>;
   log: LogEntry[];
+}
+
+export interface Profile {
+  profileId: number;
+  name: string;
+  isDefault: boolean;
+  createdAt: string;
 }
 
 export type Result = { ok: true; data: Payload } | { ok: false; error: string };
@@ -25,10 +34,18 @@ const MAX_LOG = 300;
 const RETRY_MS = 1500;
 const REMEMBERED = ["online", "config", "state"];
 
+const CHANGED = "smartmirror/data/event/changed";
+
 const kindOf = (topic: string) => topic.split("/")[2];
 
+export const isOnline = (topics: Topics, feature: string) =>
+  topics[`smartmirror/${feature}/online`]?.online === true;
+
+export const profilesOf = (topics: Topics) =>
+  (topics["smartmirror/data/state/profiles"]?.profiles ?? []) as Profile[];
+
 export function useLive(): Live {
-  const [live, setLive] = useState<Live>({ connected: false, topics: {}, log: [] });
+  const [live, setLive] = useState<Live>({ connected: false, topics: {}, changes: {}, log: [] });
 
   useEffect(() => {
     let source: EventSource;
@@ -47,6 +64,8 @@ export function useLive(): Live {
         setLive((l) => ({
           connected: true,
           topics: REMEMBERED.includes(kindOf(topic)) ? { ...l.topics, [topic]: payload } : l.topics,
+          changes: topic === CHANGED
+            ? { ...l.changes, [payload.what]: (l.changes[payload.what] ?? 0) + 1 } : l.changes,
           log: [...l.log, entry].slice(-MAX_LOG),
         }));
       });

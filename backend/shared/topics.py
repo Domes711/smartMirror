@@ -33,7 +33,7 @@ FEATURES = {
     "data": Feature(
         states=("profiles",),
         requests=(
-            "config-save", "config-reset",
+            "config-get", "config-save", "config-reset",
             "profile-create", "profile-update", "profile-delete",
             "message-add", "message-list", "message-delete",
             "scenes-get", "scenes-save",

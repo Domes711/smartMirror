@@ -186,7 +186,8 @@ main {
 
 /* panels ------------------------------------------------------------------ */
 .features li,
-.profiles li {
+.profiles li,
+.sent li {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -202,8 +203,34 @@ main {
   white-space: nowrap;
   color: var(--ink-2);
 }
-.profiles .note {
+.profiles .note,
+.sent .note {
   margin-left: auto;
+}
+.row {
+  font-size: 13px;
+}
+.row .grow {
+  flex: 1;
+  min-width: 0;
+}
+.row .short {
+  width: 80px;
+}
+.catalog button.module {
+  display: block;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.catalog .detail {
+  padding: 0 0 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 .screen {
   display: grid;

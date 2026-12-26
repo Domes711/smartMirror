@@ -5,6 +5,7 @@ function returns plain data with camelCase keys, or raises DataError with one
 of the codes from docs/v1/database.md.
 """
 
+import hashlib
 import json
 import logging
 from datetime import datetime, timezone
@@ -15,8 +16,8 @@ from features.data.constants import (
     TIME_FORMAT,
 )
 from features.data.store import (
-    ai_sessions, catalog, device_config, messages, profile_modules, profiles,
-    scenes,
+    ai_sessions, catalog, device_config, install_jobs, messages, profile_modules,
+    profiles, scenes,
 )
 from shared import sys_config
 
@@ -170,12 +171,17 @@ def profile_update(profile_id: int, name: str) -> None:
         profiles.rename(profile_id, name)
 
 
+def profile_check_delete(profile_id: int) -> None:
+    """Asked before the camera deletes the photos."""
+    if _existing_profile(profile_id)["isDefault"]:
+        raise DataError("defaultProfile")
+
+
 def profile_delete(profile_id: int) -> None:
     """Only the database. The photos have to be deleted by the camera first,
     mqtt.py takes care of that."""
     with db.tx():
-        if _existing_profile(profile_id)["isDefault"]:
-            raise DataError("defaultProfile")
+        profile_check_delete(profile_id)
         profiles.delete(profile_id)
 
 
@@ -251,6 +257,13 @@ def scenes_for_mirror() -> dict:
     """Everything the mirror needs, for all profiles. Contains passwords."""
     return {"scenes": scenes.installed_for_everyone(),
             "profileModules": profile_modules.installed_for_everyone()}
+
+
+def layout_version(layout: dict) -> int:
+    """A number made from the content: the same layout has the same one, also
+    after a restart. Small enough for JavaScript to read it exactly."""
+    text = json.dumps(layout, sort_keys=True, ensure_ascii=False)
+    return int.from_bytes(hashlib.sha256(text.encode()).digest()[:6], "big")
 
 
 def scenes_save(profile_id: int, new_scenes: list[dict]) -> list[int]:
@@ -544,6 +557,24 @@ def modules_on_disk(folder_names: list[str]) -> bool:
         log.warning("folders that are not in the catalog: %s",
                     ", ".join(sorted(unknown)))
     return changed
+
+
+def install_report(module_name: str, status, error=None) -> None:
+    """Write into the log that an installation started and how it ended.
+
+    The last report stays in the broker and comes again after every start, so
+    an end without a start is an old one.
+    """
+    with db.tx():
+        job_id = install_jobs.running(module_name)
+        match status:
+            case "running" if job_id is None:
+                install_jobs.start(module_name)
+            case "done" | "error" if job_id is not None:
+                install_jobs.finish(
+                    job_id, "done" if status == "done" else "failed",
+                    error if isinstance(error, str) else None,
+                    _now().strftime(TIME_FORMAT))
 
 
 # --------------------------------------------------------------------------- #

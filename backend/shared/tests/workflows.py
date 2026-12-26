@@ -5,7 +5,8 @@ into a test of one feature.
 
 sends the feature everything it receives in the variant and checks that it
 sends what the workflow says: the same topics in the same order, with the same
-keys and types. Numbers and texts in the workflows are only examples, so their
+keys and types. Only data/event/changed may come sooner or later, the workflows
+show it once at the end. Numbers and texts in the workflows are only examples, so their
 values are not compared, except for those in EXACT, null and true/false.
 """
 
@@ -25,6 +26,7 @@ EXACT = ("status", "error", "mode", "what", "phase", "type", "role")
 ELLIPSIS = "…"     # "some text" in the workflows
 # Objects whose keys belong to modules or devices, so they can be anything.
 FREE_KEYS = ("values", "moduleConfig")
+CHANGED = topics.event("data", "changed")
 
 
 def load() -> dict:
@@ -136,24 +138,28 @@ def _compare(expected, actual, path: tuple, name: str):
 # replaying
 # --------------------------------------------------------------------------- #
 def replay(broker, workflow_id: str, variant_name: str = "", *, feature: str,
-           start=None, work: dict | None = None, timeout: float = 5) -> list:
+           start=None, work: dict | None = None, ignore: tuple = (),
+           timeout: float = 5) -> list:
     """Play one variant for one feature. Returns the messages it sent.
 
     start: called first, for workflows that begin with the start of the
            feature. Otherwise the feature must already be running.
     work:  {title of a step without an arrow: function}, for what does not
            come from the broker, for example time that has to pass.
+    ignore: topics the feature sends too, but another workflow describes them.
     """
     return _Replay(broker, feature, f"{workflow_id} / {variant_name or '-'}",
-                   timeout).run(variant(workflow_id, variant_name)["steps"],
+                   ignore, timeout).run(variant(workflow_id, variant_name)["steps"],
                                 start, dict(work or {}))
 
 
 class _Replay:
-    def __init__(self, broker, feature, name, timeout):
+    def __init__(self, broker, feature, name, ignore, timeout):
+        self.ignore = (*ignore, CHANGED)
         self.broker, self.feature, self.name = broker, feature, name
         self.timeout = timeout
         self.expected = []     # examples of what the feature should have sent
+        self.changes = []      # the same for data/event/changed
         self.checked = 0       # how many of them were already compared
         self.request_ids = {}  # requestId in the workflow -> the real one
 
@@ -170,7 +176,8 @@ class _Replay:
                 continue
             for message in step["messages"]:
                 if step["from"] == self.feature:
-                    self.expected.append(message)
+                    (self.changes if message["topic"] == CHANGED
+                     else self.expected).append(message)
                 elif self.feature in message["to"]:
                     self.check()
                     self.broker.publish(message["topic"],
@@ -181,10 +188,17 @@ class _Replay:
         extra = self.sent()[len(self.expected):]
         assert not extra, (f"{self.name}: {self.feature} sent something extra: "
                            f"{[m.topic for m in extra]}")
-        return self.sent()
+        expected = {m["data"]["what"] for m in self.changes}
+        actual = {m.payload["what"] for m in self.all_sent() if m.topic == CHANGED}
+        assert actual == expected, (
+            f"{self.name}: changed is {sorted(actual)}, not {sorted(expected)}")
+        return self.all_sent()
+
+    def all_sent(self) -> list:
+        return [m for m in self.broker.sent[self.first:] if m.sender == self.feature]
 
     def sent(self) -> list:
-        return [m for m in self.broker.sent[self.first:] if m.sender == self.feature]
+        return [m for m in self.all_sent() if m.topic not in self.ignore]
 
     def with_real_id(self, payload: dict) -> dict:
         """Every replay uses new requestIds, a repeated one would be ignored."""

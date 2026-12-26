@@ -59,8 +59,8 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {
 "retainedKinds":["online","config","state"],
 "subscriptions":{
-"data":["smartmirror/data/command/+","smartmirror/modules/state","smartmirror/core/state","smartmirror/camera/online","smartmirror/camera/result/photos-delete","smartmirror/core/result/message","smartmirror/display/state"],
-"gateway":["smartmirror/+/online","smartmirror/data/state/+","smartmirror/data/event/+","smartmirror/camera/config/set","smartmirror/radar/config/set","smartmirror/distance/config/set","smartmirror/mic/config/set","smartmirror/display/config/set","smartmirror/core/config/set","smartmirror/+/state","smartmirror/modules/state/install/+","smartmirror/ai_modules/stream/+","smartmirror/modules/result/+","smartmirror/ai_modules/result/+","smartmirror/data/result/config-save","smartmirror/data/result/config-reset","smartmirror/data/result/profile-create","smartmirror/data/result/profile-update","smartmirror/data/result/profile-delete","smartmirror/data/result/scenes-get","smartmirror/data/result/scenes-save","smartmirror/data/result/profile-module-add","smartmirror/data/result/profile-module-update","smartmirror/data/result/profile-module-remove","smartmirror/data/result/catalog-list","smartmirror/data/result/catalog-get","smartmirror/data/result/ai-session-list","smartmirror/data/result/ai-session-get","smartmirror/camera/state/+","smartmirror/+/stream","smartmirror/camera/event/+","smartmirror/camera/result/photo-put","smartmirror/camera/result/photo-capture","smartmirror/camera/result/photo-get","smartmirror/camera/result/photo-delete","smartmirror/mic/result/record","smartmirror/ai_modules/stream/setup/+","smartmirror/speaker/config/set","smartmirror/data/result/message-add","smartmirror/data/result/message-list","smartmirror/data/result/message-delete"],
+"data":["smartmirror/data/command/+","smartmirror/modules/state","smartmirror/modules/state/install/+","smartmirror/core/state","smartmirror/camera/online","smartmirror/camera/result/photos-delete","smartmirror/core/result/message","smartmirror/display/state"],
+"gateway":["smartmirror/+/online","smartmirror/data/state/+","smartmirror/data/event/+","smartmirror/camera/config/set","smartmirror/radar/config/set","smartmirror/distance/config/set","smartmirror/mic/config/set","smartmirror/display/config/set","smartmirror/core/config/set","smartmirror/+/state","smartmirror/modules/state/install/+","smartmirror/ai_modules/stream/+","smartmirror/modules/result/+","smartmirror/ai_modules/result/+","smartmirror/data/result/config-get","smartmirror/data/result/config-save","smartmirror/data/result/config-reset","smartmirror/data/result/profile-create","smartmirror/data/result/profile-update","smartmirror/data/result/profile-delete","smartmirror/data/result/scenes-get","smartmirror/data/result/scenes-save","smartmirror/data/result/profile-module-add","smartmirror/data/result/profile-module-update","smartmirror/data/result/profile-module-remove","smartmirror/data/result/catalog-list","smartmirror/data/result/catalog-get","smartmirror/data/result/ai-session-list","smartmirror/data/result/ai-session-get","smartmirror/camera/state/+","smartmirror/+/stream","smartmirror/camera/event/+","smartmirror/camera/result/photo-put","smartmirror/camera/result/photo-capture","smartmirror/camera/result/photo-get","smartmirror/camera/result/photo-delete","smartmirror/mic/result/record","smartmirror/ai_modules/stream/setup/+","smartmirror/speaker/config/set","smartmirror/data/result/message-add","smartmirror/data/result/message-list","smartmirror/data/result/message-delete"],
 "camera":["smartmirror/camera/config/set","smartmirror/camera/command/+","smartmirror/presence/state"],
 "radar":["smartmirror/radar/config/set","smartmirror/radar/command/+","smartmirror/data/result/config-save"],
 "distance":["smartmirror/distance/config/set","smartmirror/distance/command/+"],
@@ -370,6 +370,14 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-reset","to":["gateway"],"data":{"requestId":"a1","status":"done"}}]},
 {"type":"message","from":"data","note":"The values from code.","messages":[{"topic":"smartmirror/radar/config/set","to":["gateway","radar"],"data":{"zone":{"x":400,"y":1500},"xOffset":0,"invertX":false,"enterFrames":3,"maxRangeMm":6000,"minSpeed":0,"alpha":0.3,"deadbandMm":60,"exclusions":[]}}]}
 ]}
+]},
+{"id":"cfgget","title":"Read the settings of a person","when":"When a person opens the settings of somebody in the app.","about":"config/set carries only the settings of whoever is at the mirror. This is how the app reads those of anybody else.","onFailure":"An unknown device ends with the error invalidInput, an unknown profile with notFound.","variants":[
+{"name":"per profile","steps":[
+{"type":"work","feature":"gateway","title":"Request from the app","note":"A person opened the monitor settings of profile 2."},
+{"type":"message","from":"gateway","messages":[{"topic":"smartmirror/data/command/config-get","to":["data"],"data":{"requestId":"a1","device":"display","profileId":2}}]},
+{"type":"work","feature":"data","title":"Resolves the settings","note":"The value of the profile, if missing then of the default profile, and if that is missing too then from code.","tables":["display_config"]},
+{"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/config-get","to":["gateway"],"data":{"requestId":"a1","status":"done","values":{"brightnessDay":60,"offDelayS":30}}}]}
+]}
 ]}
 ]},
 {"group":"Profiles","workflows":[
@@ -591,8 +599,10 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"modules","note":"Modules needs the folder name and the address.","messages":[{"topic":"smartmirror/data/command/catalog-get","to":["data"],"data":{"requestId":"m4","moduleId":42}}]},
 {"type":"work","feature":"data","title":"Loads the module","tables":["module_catalog"]},
 {"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/catalog-get","to":["modules"],"data":{"requestId":"m4","status":"done","moduleId":42,"moduleName":"MMM-Mail","repoUrl":"https://…","installed":false,"sessionId":null}}]},
-{"type":"message","from":"modules","note":"The progress goes straight to the app, data does not deal with it.","messages":[{"topic":"smartmirror/modules/state/install/MMM-Mail","to":["gateway"],"data":{"status":"running","phase":"npm","percent":50}}]},
-{"type":"message","from":"modules","messages":[{"topic":"smartmirror/modules/state/install/MMM-Mail","to":["gateway"],"data":{"status":"done","percent":100}}]},
+{"type":"message","from":"modules","note":"The first message always says that it is running. The app shows the progress, data only records that an installation started.","messages":[{"topic":"smartmirror/modules/state/install/MMM-Mail","to":["data","gateway"],"data":{"status":"running","phase":"npm","percent":50}}]},
+{"type":"work","feature":"data","title":"Records the start of the installation","tables":["module_install_jobs"]},
+{"type":"message","from":"modules","messages":[{"topic":"smartmirror/modules/state/install/MMM-Mail","to":["data","gateway"],"data":{"status":"done","percent":100}}]},
+{"type":"work","feature":"data","title":"Records how it ended","tables":["module_install_jobs"]},
 {"type":"message","from":"modules","note":"The new list of folders on disk.","messages":[{"topic":"smartmirror/modules/state","to":["data","gateway"],"data":{"installed":["clock","MMM-Mail"]}}]},
 {"type":"work","feature":"data","title":"Marks the module as installed","tables":["module_catalog"]},
 {"type":"message","from":"data","note":"Whoever has it open in the app loads it again.","messages":[{"topic":"smartmirror/data/event/changed","to":["gateway"],"data":{"what":"catalog"}}]}
@@ -603,8 +613,10 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"modules","messages":[{"topic":"smartmirror/data/command/catalog-get","to":["data"],"data":{"requestId":"m4","moduleId":42}}]},
 {"type":"work","feature":"data","title":"Loads the module","tables":["module_catalog"]},
 {"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/catalog-get","to":["modules"],"data":{"requestId":"m4","status":"done","moduleId":42,"moduleName":"MMM-Mail","repoUrl":"https://…","installed":false,"sessionId":null}}]},
-{"type":"message","from":"modules","note":"Modules cleans up after itself.","messages":[{"topic":"smartmirror/modules/state/install/MMM-Mail","to":["gateway"],"data":{"status":"error","error":"…"}}]},
-{"type":"work","feature":"data","title":"Does nothing","note":"The list on disk did not change."}
+{"type":"message","from":"modules","messages":[{"topic":"smartmirror/modules/state/install/MMM-Mail","to":["data","gateway"],"data":{"status":"running","phase":"npm","percent":50}}]},
+{"type":"work","feature":"data","title":"Records the start of the installation","tables":["module_install_jobs"]},
+{"type":"message","from":"modules","note":"Modules cleans up after itself.","messages":[{"topic":"smartmirror/modules/state/install/MMM-Mail","to":["data","gateway"],"data":{"status":"error","error":"…"}}]},
+{"type":"work","feature":"data","title":"Records how it ended","note":"With the reason. The list on disk did not change, so nothing else happens.","tables":["module_install_jobs"]}
 ]}
 ]},
 {"id":"uninst","title":"Uninstall a module","when":"When a person taps Uninstall in the app.","about":"Possible only when nobody else has added the module.","onFailure":"When the folder cannot be deleted, the module stays installed but without settings. The uninstall can be started again.","variants":[
