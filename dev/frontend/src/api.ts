@@ -32,7 +32,8 @@ export type Result = { ok: true; data: Payload } | { ok: false; error: string };
 
 const MAX_LOG = 300;
 const RETRY_MS = 1500;
-const REMEMBERED = ["online", "config", "state"];
+// A stream has the last value too, but it is too fast for the log.
+const REMEMBERED = ["online", "config", "state", "stream"];
 
 const CHANGED = "smartmirror/data/event/changed";
 
@@ -66,7 +67,7 @@ export function useLive(): Live {
           topics: REMEMBERED.includes(kindOf(topic)) ? { ...l.topics, [topic]: payload } : l.topics,
           changes: topic === CHANGED
             ? { ...l.changes, [payload.what]: (l.changes[payload.what] ?? 0) + 1 } : l.changes,
-          log: [...l.log, entry].slice(-MAX_LOG),
+          log: kindOf(topic) === "stream" ? l.log : [...l.log, entry].slice(-MAX_LOG),
         }));
       });
       // The browser gives up when the gateway does not run, so try again here.

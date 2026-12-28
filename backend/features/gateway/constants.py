@@ -14,6 +14,8 @@ ALLOWED = {
         "message-add", "message-list", "message-delete",
         "catalog-list", "catalog-get"),
     "display": ("active",),
+    "radar": ("active", "stream", "calibrate"),
+    "distance": ("active", "stream"),
 }
 
 # What goes to /api/live. Never scenes/config/set, it contains passwords of

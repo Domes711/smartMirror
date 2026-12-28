@@ -29,15 +29,12 @@ from dataclasses import dataclass
 sys.path.insert(0, os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")))
 
-from features.radar.daemon import (
-    FRAME_FOOTER,
-    FRAME_HEADER,
-    PRESENCE_X_MM,
-    PRESENCE_Y_MM,
-    ABSENCE_TIMEOUT_SEC,
-    PresenceTracker,
-    parse_frame,
-)
+from features.radar.constants import DEFAULTS, FRAME_FOOTER, FRAME_HEADER
+from features.radar.driver import parse_frame
+from features.radar.tracking import PresenceTracker
+
+PRESENCE_X_MM = DEFAULTS["zone"]["x"]
+PRESENCE_Y_MM = DEFAULTS["zone"]["y"]
 
 
 # Plot coordinate system (mm). Sensor at (0, 0), Y points away from sensor.
@@ -128,10 +125,7 @@ class RadarViewer:
         self.fullscreen = False
         self.trails = [deque(maxlen=TRAIL_LEN) for _ in range(3)]
         self.tracker = PresenceTracker(
-            x_mm=PRESENCE_X_MM,
-            y_mm=PRESENCE_Y_MM,
-            timeout_sec=ABSENCE_TIMEOUT_SEC,
-        )
+            DEFAULTS["zone"], enter_frames=1)
         self.last_event = None
         self.last_event_at = time.monotonic()
 
@@ -273,9 +267,11 @@ class RadarViewer:
             t = targets[slot] if slot < len(targets) else Target(0, 0, 0)
             if not t.is_zero():
                 self.trails[slot].append((t.x, t.y))
-        event = self.tracker.update([(t.x, t.y, t.speed) for t in targets])
-        if event:
-            self.last_event = event
+        before = self.tracker.is_present
+        present = self.tracker.update(
+            [(t.x, t.y, t.speed) for t in targets], time.monotonic())
+        if present != before:
+            self.last_event = 'PRESENT' if present else 'ABSENT'
             self.last_event_at = time.monotonic()
         # cache for redraw
         self._targets = targets

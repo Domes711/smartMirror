@@ -53,30 +53,3 @@ def test_supervisor_still_starts_when_the_config_is_unreadable(sandbox,
     sup = supervisor.Supervisor()
     assert (sup.width, sup.height) == (supervisor.DEFAULT_WIDTH,
                                        supervisor.DEFAULT_HEIGHT)
-
-
-# --------------------------------------------------------------------------- #
-# radar: config.py goes through device_config now
-# --------------------------------------------------------------------------- #
-def test_radar_config_round_trips_through_device_config(sandbox):
-    from features.radar import config
-    config.save({"zone": {"x": 500, "y": 2000}, "enter_frames": 7})
-    assert config.load()["zone"] == {"x": 500, "y": 2000}
-    assert config.load()["enter_frames"] == 7
-    # Keys never written still have the in-code default.
-    assert config.load()["alpha"] == config.DEFAULTS["alpha"]
-
-
-def test_radar_unknown_key_is_refused(sandbox):
-    from features.radar import config
-    with pytest.raises(ValueError):
-        config.set_key("not_a_radar_key", 1)
-
-
-def test_radar_config_can_be_overridden_per_profile(sandbox):
-    from features.radar import config
-    profiles_data.ensure("dominik")
-    config.save({"enter_frames": 3})
-    config.save({"enter_frames": 9}, profile="dominik")
-    assert config.load()["enter_frames"] == 3
-    assert config.load("dominik")["enter_frames"] == 9

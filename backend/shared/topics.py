@@ -71,6 +71,13 @@ FEATURES = {
 }
 
 
+# Commands that tell a pretend device what it should see. They exist only for
+# development with MIRROR_FAKE_HARDWARE=1 and are not part of the contract.
+FAKE_COMMANDS = {
+    "radar": ("pretend",),
+    "distance": ("pretend",),
+}
+
 # Uses the bus, but has no topics of its own.
 GATEWAY = "gateway"
 
@@ -92,13 +99,15 @@ def state(feature: str, name: str = "") -> str:
 
 def command(feature: str, name: str) -> str:
     table = _table(feature)
-    return _topic(feature, "command", name, table.commands + table.requests)
+    return _topic(feature, "command", name, table.commands + table.requests
+                  + FAKE_COMMANDS.get(feature, ()))
 
 
 def result(feature: str, name: str) -> str:
     """Also for `commands`: whoever sends one with a requestId gets an answer."""
     table = _table(feature)
-    return _topic(feature, "result", name, table.commands + table.requests)
+    return _topic(feature, "result", name, table.commands + table.requests
+                  + FAKE_COMMANDS.get(feature, ()))
 
 
 def event(feature: str, name: str) -> str:
@@ -134,6 +143,10 @@ def _topic(feature: str, kind: str, name: str, allowed: tuple) -> str:
 # --------------------------------------------------------------------------- #
 # reading topics
 # --------------------------------------------------------------------------- #
+def feature(topic: str) -> str:
+    return topic.split("/")[1]
+
+
 def kind(topic: str) -> str:
     return topic.split("/")[2]
 

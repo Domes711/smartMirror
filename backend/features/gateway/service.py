@@ -8,6 +8,7 @@ import threading
 
 from features.gateway.constants import ALLOWED, MAX_WAITING_MESSAGES
 from shared import topics
+from shared.hardware import is_fake
 
 
 class Live:
@@ -76,4 +77,6 @@ class Live:
 
 
 def is_allowed(feature: str, command: str) -> bool:
+    if is_fake() and command in topics.FAKE_COMMANDS.get(feature, ()):
+        return True
     return command in ALLOWED.get(feature, ())

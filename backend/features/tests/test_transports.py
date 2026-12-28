@@ -273,7 +273,6 @@ class StubSupervisor:
 
 def test_camera_exposes_every_json_operation_on_mqtt(sandbox, monkeypatch):
     from features.camera import constants as topics, mqtt as camera_mqtt, service
-    from features.radar import mqtt as radar_topics
 
     rec = RecordingClient()
     monkeypatch.setattr(camera_mqtt, "client", lambda: rec)
@@ -286,7 +285,6 @@ def test_camera_exposes_every_json_operation_on_mqtt(sandbox, monkeypatch):
         topics.RPC_SETTINGS, topics.RPC_DATASET_LIST,
         topics.RPC_DATASET_DELETE, topics.RPC_CAPTURE, topics.RPC_ENCODE,
         topics.RPC_PROFILES_LIST, topics.RPC_PROFILES_DELETE,
-        radar_topics.RPC_SERVICE_GET, radar_topics.RPC_SERVICE_SET,
     }
 
 
@@ -319,58 +317,14 @@ def test_camera_mode_set_over_mqtt_matches_http(sandbox, monkeypatch):
     assert any(t == topics.MODE for t, _p in rec.published)
 
 
-def test_radar_service_control_moved_off_the_camera_http_path(sandbox, monkeypatch):
-    """The radar unit is controlled on radar-owned topics now, even though the
-    camera supervisor is still the process holding the systemctl rights."""
-    from features.camera import mqtt as camera_mqtt, service
-    from features.radar import mqtt as radar_topics
-    from shared import systemctl
-
-    rec = RecordingClient()
-    monkeypatch.setattr(camera_mqtt, "client", lambda: rec)
-    calls = []
-    monkeypatch.setattr(systemctl, "run", lambda *a: calls.append(a))
-    monkeypatch.setattr(systemctl, "is_active", lambda _n: True)
-    monkeypatch.setattr(systemctl, "exists", lambda _n: True)
-
-    service.mount(StubSupervisor())
-    camera_mqtt.serve_all()
-
-    result = rec.served[radar_topics.RPC_SERVICE_SET]({"active": True})
-    assert calls == [("start", radar_topics.SERVICE_NAME)]
-    assert result == {"active": True, "available": True}
-    # Status is published retained for subscribers.
-    assert any(t == radar_topics.STATUS for t, _p in rec.published)
-
-
-def test_radar_service_accepts_a_fire_and_forget_command(sandbox, monkeypatch):
-    from features.camera import mqtt as camera_mqtt, service
-    from features.radar import mqtt as radar_topics
-    from shared import systemctl
-
-    rec = RecordingClient()
-    monkeypatch.setattr(camera_mqtt, "client", lambda: rec)
-    calls = []
-    monkeypatch.setattr(systemctl, "run", lambda *a: calls.append(a))
-    monkeypatch.setattr(systemctl, "is_active", lambda _n: False)
-    monkeypatch.setattr(systemctl, "exists", lambda _n: True)
-
-    service.mount(StubSupervisor())
-    camera_mqtt.serve_all()
-    rec.subscribed[radar_topics.SERVICE_CONTROL](
-        radar_topics.SERVICE_CONTROL, '{"active": false}')
-    assert calls == [("stop", radar_topics.SERVICE_NAME)]
-
-
 def test_camera_primes_every_retained_topic_at_boot(sandbox, monkeypatch):
     """A subscriber that connects later must find a value already retained.
 
-    `profiles` and `radar/status` are otherwise published only when their RPC
+    `profiles` is otherwise published only when its RPC
     is called, so a fresh broker would hold nothing and the app would be
     forced back into polling.
     """
     from features.camera import constants as topics, mqtt as camera_mqtt, service
-    from features.radar import mqtt as radar_topics
     from shared import systemctl
 
     rec = RecordingClient()
@@ -388,7 +342,6 @@ def test_camera_primes_every_retained_topic_at_boot(sandbox, monkeypatch):
 
     primed = {t for t, _p in rec.published}
     assert topics.PROFILES in primed
-    assert radar_topics.STATUS in primed
     assert all(True for _t, _p in rec.published)
 
 

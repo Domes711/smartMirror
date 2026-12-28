@@ -6,7 +6,6 @@ MIRROR_FAKE_HARDWARE=1 the monitor is only pretended.
 """
 
 import logging
-import os
 import signal
 import threading
 
@@ -14,6 +13,7 @@ from features.display import driver
 from features.display.fake_driver import FakeDriver
 from features.display.mqtt import DisplayMqtt
 from shared.bus import Bus
+from shared.hardware import is_fake
 
 logging.basicConfig(
     level=logging.INFO,
@@ -28,10 +28,9 @@ def main() -> int:
     for number in (signal.SIGTERM, signal.SIGINT):
         signal.signal(number, lambda *_: stop.set())
 
-    is_fake = os.environ.get("MIRROR_FAKE_HARDWARE") == "1"
     bus = Bus("display")
-    DisplayMqtt(bus, FakeDriver() if is_fake else driver).start()
-    log.info("started%s", " with a pretend monitor" if is_fake else "")
+    DisplayMqtt(bus, FakeDriver() if is_fake() else driver).start()
+    log.info("started%s", " with a pretend monitor" if is_fake() else "")
     stop.wait()
     bus.stop()
     log.info("stopped")

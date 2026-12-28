@@ -46,6 +46,13 @@ class BusError(Exception):
         self.details = details
 
 
+def is_active(payload: dict) -> bool:
+    """The value of `active` in a command that switches something."""
+    if not isinstance(payload.get("active"), bool):
+        raise BusError("invalidInput")
+    return payload["active"]
+
+
 class Timer:
     """Returned by Bus.call_later()."""
     clock: threading.Timer

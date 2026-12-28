@@ -68,3 +68,11 @@ def test_only_listed_commands_are_allowed():
     assert service.is_allowed("data", "config-save")
     assert not service.is_allowed("data", "catalog-save")
     assert not service.is_allowed("scenes", "config-save")
+
+
+def test_pretend_devices_can_be_controlled_only_during_development(monkeypatch):
+    monkeypatch.delenv("MIRROR_FAKE_HARDWARE", raising=False)
+    assert not service.is_allowed("radar", "pretend")
+    monkeypatch.setenv("MIRROR_FAKE_HARDWARE", "1")
+    assert service.is_allowed("radar", "pretend")
+    assert not service.is_allowed("display", "pretend")

@@ -183,7 +183,9 @@ New and rewritten features have the same files and the same split as the current
 - `state` replaces the topics `presence` and `status`. On start and when switched off, `present` is false.
 - `command/active` pauses measuring inside the running process. Today the camera supervisor stops the whole radar service, remove that part there.
 - `radar/command/calibrate` calculates the new values and saves them with `data/command/config-save`. Use them only when the new `radar/config/set` arrives.
-- `viewer.py` in `radar` is a debugging tool. Adapt it to the new topics.
+- `viewer.py` in `radar` is a debugging tool that reads the serial port itself, so stop the feature first.
+- The radar no longer pulses the button of the monitor over GPIO, `display` controls it.
+- A pretend sensor (`MIRROR_FAKE_HARDWARE=1`) has one more command, `pretend`, that tells it what to see. It is not in the workflows, `shared/topics.py` has it apart in `FAKE_COMMANDS`, and the gateway allows it only during development.
 
 ### `presence`
 

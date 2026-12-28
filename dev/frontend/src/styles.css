@@ -185,6 +185,47 @@ main {
 }
 
 /* panels ------------------------------------------------------------------ */
+.map {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #0c0d0b;
+  cursor: crosshair;
+}
+.map .zone {
+  position: absolute;
+  top: 0;
+  border: 1px solid rgba(59, 209, 122, 0.7);
+  background: rgba(59, 209, 122, 0.08);
+}
+.map .axis {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px dashed rgba(233, 232, 221, 0.2);
+}
+.map .person,
+.map .seen {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.map .person {
+  border: 1px dashed #cfcec2;
+}
+.map .seen {
+  width: 12px;
+  height: 12px;
+  background: var(--butter);
+}
+.wrap {
+  flex-wrap: wrap;
+}
 .features li,
 .profiles li,
 .sent li {

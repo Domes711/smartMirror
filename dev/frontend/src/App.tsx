@@ -7,6 +7,7 @@ import { Features } from "./panels/Features";
 import { Messages } from "./panels/Messages";
 import { People } from "./panels/People";
 import { Profiles } from "./panels/Profiles";
+import { Sensors } from "./panels/Sensors";
 import { Settings } from "./panels/Settings";
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
       <div className="columns">
         <div className="panels">
           <Features topics={topics} />
+          <Sensors topics={topics} />
           <Display topics={topics} />
           <Profiles topics={topics} />
           <Settings topics={topics} />

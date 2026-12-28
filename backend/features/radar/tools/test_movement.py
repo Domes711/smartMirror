@@ -26,7 +26,7 @@ import sys
 sys.path.insert(0, os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
 
-from features.radar.daemon import FRAME_HEADER, FRAME_FOOTER, FRAME_LEN
+from features.radar.constants import FRAME_FOOTER, FRAME_HEADER, FRAME_LEN
 
 SERIAL_DEVICE = "/dev/ttyAMA0"
 SERIAL_BAUD = 256000

@@ -55,9 +55,6 @@ def serve_all() -> None:
     def op_profiles_delete(req):
         return service.profiles_delete(req.get("name") or "")
 
-    def op_radar_set(req):
-        return service.radar_set(bool(req.get("active")))
-
     c = client()
     c.serve(topics.RPC_HEALTH, lambda _req: service.health())
     c.serve(topics.RPC_MODE_GET, lambda _req: service.mode_get())
@@ -72,18 +69,4 @@ def serve_all() -> None:
     c.serve(topics.RPC_PROFILES_LIST, lambda _req: service.profiles_list())
     c.serve(topics.RPC_PROFILES_DELETE, op_profiles_delete)
     c.subscribe(topics.PRESENCE, on_presence)
-
-    from features.radar import mqtt as radar_topics
-    c.serve(radar_topics.RPC_SERVICE_GET, lambda _req: service.radar_get())
-    c.serve(radar_topics.RPC_SERVICE_SET, op_radar_set)
-
-    # Radar start/stop as a plain command, no reply expected.
-    def on_radar_service(_topic: str, payload: str) -> None:
-        import json
-        try:
-            op_radar_set(json.loads(payload or "{}"))
-        except Exception:  # noqa: BLE001
-            log.exception("radar service command failed")
-
-    c.subscribe(radar_topics.SERVICE_CONTROL, on_radar_service)
     log.info("Serving camera RPC endpoints under %s", topics.RPC)

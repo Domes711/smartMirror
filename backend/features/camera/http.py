@@ -84,6 +84,3 @@ def mount(router: Router, sup) -> None:
     router.add("GET", "/profiles", lambda r: service.profiles_list())
     router.add("DELETE", "/profiles",
               lambda r: service.profiles_delete(r.query.get("name", "")))
-    router.add("GET", "/radar", lambda r: service.radar_get())
-    router.add("POST", "/radar",
-              lambda r: service.radar_set(bool(r.body().get("active"))))

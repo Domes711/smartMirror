@@ -9,6 +9,11 @@ import pytest
 from features.data.mqtt import DataMqtt
 from features.display.fake_driver import FakeDriver
 from features.display.mqtt import DisplayMqtt
+from features.distance.fake_driver import FakeSonar
+from features.distance.mqtt import SonarMqtt
+from features.presence.mqtt import PresenceMqtt
+from features.radar.fake_driver import FakeRadar
+from features.radar.mqtt import RadarMqtt
 from shared import topics
 from shared.bus import Bus
 from shared.tests import workflows
@@ -21,6 +26,9 @@ SUBSCRIPTIONS = workflows.DATA["subscriptions"]
 FINISHED = {
     "data": DataMqtt,
     "display": lambda bus: DisplayMqtt(bus, FakeDriver()),
+    "radar": lambda bus: RadarMqtt(bus, FakeRadar()),
+    "distance": lambda bus: SonarMqtt(bus, FakeSonar()),
+    "presence": PresenceMqtt,
 }
 
 

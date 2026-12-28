@@ -25,13 +25,11 @@ import sys
 sys.path.insert(0, os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
 
-from features.radar.daemon import (
-    parse_frame,
-    PRESENCE_X_MM,
-    PRESENCE_Y_MM,
-    FRAME_HEADER,
-    FRAME_LEN,
-)
+from features.radar.constants import DEFAULTS, FRAME_HEADER, FRAME_LEN
+from features.radar.driver import parse_frame
+
+PRESENCE_X_MM = DEFAULTS["zone"]["x"]
+PRESENCE_Y_MM = DEFAULTS["zone"]["y"]
 
 try:
     import serial

@@ -179,45 +179,14 @@ def on_presence(payload: str) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# radar unit control — lives here because the supervisor process is the one
-# holding the systemctl sudoers rights, and a stopped radar daemon cannot
-# start itself. The topics belong to the radar feature.
-# --------------------------------------------------------------------------- #
-def radar_status() -> dict:
-    from shared import systemctl
-    from features.radar import mqtt as radar_topics
-    return {"active": systemctl.is_active(radar_topics.SERVICE_NAME),
-           "available": systemctl.exists(radar_topics.SERVICE_NAME)}
-
-
-def radar_get() -> dict:
-    state = radar_status()
-    if _publish:
-        from features.radar import mqtt as radar_topics
-        _publish(radar_topics.STATUS, state, retain=True)
-    return state
-
-
-def radar_set(active: bool) -> dict:
-    from shared import systemctl
-    from features.radar import mqtt as radar_topics
-    systemctl.run("start" if active else "stop", radar_topics.SERVICE_NAME)
-    state = radar_status()
-    if _publish:
-        _publish(radar_topics.STATUS, state, retain=True)
-    return state
-
-
-# --------------------------------------------------------------------------- #
 # boot-time retained-topic primer
 # --------------------------------------------------------------------------- #
 def publish_initial_state() -> None:
-    """Prime every retained topic at startup. Without this, `profiles` and
-    `radar/status` only ever appear after someone calls their RPC — a
+    """Prime every retained topic at startup. Without this, `profiles`
+    only ever appears after someone calls its RPC — a
     freshly started broker would hold nothing retained for a subscriber to
     read, forcing the app back into polling."""
     try:
         profiles_list()
-        radar_get()
     except Exception:  # noqa: BLE001
         log.exception("initial state publish failed")
