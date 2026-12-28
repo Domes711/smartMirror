@@ -221,3 +221,40 @@ def test_no_live_pattern_matches_the_scenes_or_a_result():
                   topics.command("data", "profile-module-add"),
                   topics.stream("ai_modules", "setup/x1")):
         assert not any(topics.matches(pattern, topic) for pattern in LIVE)
+
+
+# --------------------------------------------------------------------------- #
+# live picture
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def camera_picture(monkeypatch):
+    from features.camera.http import make_server as make_camera_server
+    from features.camera.picture import Picture
+    picture = Picture()
+    server = make_camera_server("127.0.0.1", 0, picture)
+    threading.Thread(target=server.serve_forever, args=[0.01], daemon=True).start()
+    monkeypatch.setenv("CAMERA_PORT", str(server.server_address[1]))
+    monkeypatch.setenv("MIRROR_FAKE_HARDWARE", "1")
+    yield picture
+    server.shutdown()
+    server.server_close()
+
+
+def test_the_live_picture_goes_through_the_gateway(port, camera_picture):
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    connection.request("GET", "/api/camera/stream")
+    response = connection.getresponse()
+    assert response.headers["Content-Type"].startswith("multipart/x-mixed-replace")
+    while not camera_picture.is_watched:
+        pass
+    camera_picture.write(b"JPEG1")
+    assert response.read(61).endswith(b"JPEG1")
+    connection.close()
+
+
+def test_the_live_picture_is_refused(request_, camera_picture, monkeypatch):
+    assert request_("GET", "/api/camera/stream", headers={"Sec-Fetch-Site": "cross-site"})[0] == 404
+    monkeypatch.setenv("CAMERA_PORT", "1")
+    assert request_("GET", "/api/camera/stream") == (503, {"error": "cameraOffline"})
+    monkeypatch.delenv("MIRROR_FAKE_HARDWARE")
+    assert request_("GET", "/api/camera/stream")[0] == 404

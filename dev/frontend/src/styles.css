@@ -233,6 +233,12 @@ main {
 .wrap {
   flex-wrap: wrap;
 }
+.camera {
+  width: 100%;
+  min-height: 160px;
+  border-radius: 12px;
+  background: #0c0d0b;
+}
 audio {
   height: 34px;
 }

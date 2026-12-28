@@ -76,6 +76,7 @@ FEATURES = {
 FAKE_COMMANDS = {
     "radar": ("pretend",),
     "distance": ("pretend",),
+    "camera": ("pretend",),     # only fingers, faces are real
 }
 
 # Uses the bus, but has no topics of its own.

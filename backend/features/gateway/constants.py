@@ -17,6 +17,7 @@ ALLOWED = {
     "radar": ("active", "stream", "calibrate"),
     "distance": ("active", "stream"),
     "mic": ("active", "record"),
+    "camera": ("mode",),
 }
 
 # What goes to /api/live. Never scenes/config/set, it contains passwords of
@@ -62,6 +63,7 @@ STATUS_OF_ERROR = {
 }
 
 MAX_BODY_SIZE = 1024 * 1024
+DEFAULT_CAMERA_PORT = 8001      # the live picture, on this computer
 # A connection that does not move for this long is closed.
 SOCKET_TIMEOUT_S = 30
 # Sent when nothing happens, so that a closed app is noticed.

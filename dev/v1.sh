@@ -18,7 +18,7 @@ HASHED_FILE="$VAR_DIR/mosquitto.passwd"
 VENV_DIR="$PWD/dev/.venv"
 
 # Finished features, added step by step.
-FEATURES=(data radar distance presence display mic speaker gateway)
+FEATURES=(data radar distance presence display camera mic speaker gateway)
 
 ensure_password() {
   if [ -s "$PASSWORD_FILE" ] && [ -s "$HASHED_FILE" ]; then return; fi
@@ -36,6 +36,12 @@ ensure_python() {
   if [ ! -x "$VENV_DIR/bin/python" ]; then python3 -m venv "$VENV_DIR"; fi
   if ! "$VENV_DIR/bin/python" -c "import paho" 2>/dev/null; then
     "$VENV_DIR/bin/pip" install --quiet paho-mqtt
+  fi
+  # Versions that exist ready made for Macs.
+  if ! "$VENV_DIR/bin/python" -W ignore -c "import cv2, face_recognition, mediapipe" 2>/dev/null; then
+    echo "installing libraries for the camera, it takes a few minutes…"
+    "$VENV_DIR/bin/pip" install --quiet "setuptools<81" "opencv-contrib-python==4.10.0.84"
+    "$VENV_DIR/bin/pip" install --quiet face-recognition "mediapipe==0.10.35"
   fi
 }
 

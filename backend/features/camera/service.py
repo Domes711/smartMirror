@@ -1,192 +1,118 @@
-"""Business logic for the camera feature, on demand.
+"""Rules of the `camera` feature: who is at the mirror and what they show.
 
-Called by mqtt.py and http.py in response to a request; wraps the live
-Supervisor instance (HW arbitration — mode machine, capture loop) plus
-profiles.py and enrollment.py. Knows nothing about MQTT topics or HTTP
-routes.
-
-mount(sup) wires the module-level state this file holds (the live
-Supervisor, the publisher callback) — called once by daemon.py at startup.
+Called by mqtt.py, controls capture.py. Knows nothing about MQTT. All
+functions must be called from one thread.
 """
 
 import logging
 
-from . import enrollment, profiles
+from features.camera.constants import (
+    DEV_TIMEOUT_S, FACE, FACE_WINDOW_S, GESTURE, LEARN,
+)
+from features.camera.mode_controller import CameraModeController
 
 log = logging.getLogger(__name__)
 
-_sup = None
-_publish = None
 
+class Camera:
+    def __init__(self, capture, send_state, send_event, call_later):
+        """call_later is that of Bus."""
+        self._capture = capture
+        self._send_state = send_state
+        self._send_event = send_event
+        self._call_later = call_later
+        self._controller = CameraModeController()
+        self._timer = None          # end of the search, or of dev mode
+        self._profile_id = None     # whom it sees right now
+        self._fingers = None
+        self._reported = None
 
-def mount(sup) -> None:
-    """Wire the live Supervisor. Called once by daemon.py."""
-    global _sup
-    _sup = sup
-    sup.on_state_change = _on_state_change
+    def report(self) -> None:
+        state = {
+            "mode": self._controller.mode,
+            "cameraOpen": self._capture.is_open,
+            "presenceDriven": self._controller.presence_driven,
+            "fps": round(self._capture.fps),
+            "detectedProfileId": self._profile_id,
+            "fingerCount": self._fingers,
+        }
+        if state != self._reported:
+            self._reported = state
+            self._send_state(state)
 
+    # ----------------------------------------------------------------------- #
+    # what the others want
+    # ----------------------------------------------------------------------- #
+    def set_present(self, present: bool) -> None:
+        if self._controller.set_present(present):
+            self._mode_changed()
 
-def set_publisher(fn) -> None:
-    """mqtt.py hands in its `client().publish` so this module never imports
-    an MQTT client directly."""
-    global _publish
-    _publish = fn
+    def set_dev_mode(self, mode: str | None) -> None:
+        """Has to be repeated. A closed app must not leave it on."""
+        if self._controller.set_dev_mode(mode):
+            self._mode_changed()
+        elif not self._controller.presence_driven:
+            self._start_timer(DEV_TIMEOUT_S, self._dev_mode_over)
+        self.report()
 
+    # ----------------------------------------------------------------------- #
+    # what the camera sees
+    # ----------------------------------------------------------------------- #
+    def face_seen(self, profile_id: int | None) -> None:
+        """After every search in a picture. None is nobody known."""
+        if self._controller.presence_driven:
+            if profile_id is not None and self._controller.face_found():
+                log.info("recognized profile %d", profile_id)
+                self._send_event("recognition", {"profileId": profile_id})
+                self._mode_changed()
+        elif self._controller.mode == LEARN and profile_id != self._profile_id:
+            self._profile_id = profile_id
+            # Only somebody known. Nobody would show the default profile on
+            # the mirror whenever the developer turns the head.
+            if profile_id is not None:
+                self._send_event("recognition", {"profileId": profile_id})
+            self.report()
 
-def _on_state_change(health: dict) -> None:
-    if _publish is None:
-        return
-    from . import constants as topics
-    _publish(topics.MODE, {"mode": health["mode"]}, retain=True)
-    _publish(topics.STATE, health, retain=True)
+    def fingers_seen(self, count: int) -> None:
+        """When the number of fingers changes, 0 is no hand."""
+        if self._controller.mode != GESTURE:
+            return
+        if count > 0:
+            self._send_event("gesture", {"fingers": count})
+        if self._controller.fingers_shown(count):
+            self._mode_changed()
+        elif not self._controller.presence_driven:
+            self._fingers = count or None
+            self.report()
 
+    # ----------------------------------------------------------------------- #
+    # time
+    # ----------------------------------------------------------------------- #
+    def _face_window_over(self) -> None:
+        if self._controller.face_window_over():
+            log.info("nobody known within %d s", FACE_WINDOW_S)
+            self._send_event("recognition", {"profileId": None})
+            self._mode_changed()
 
-# --------------------------------------------------------------------------- #
-# camera operations — thin delegation to the live Supervisor
-# --------------------------------------------------------------------------- #
-def health() -> dict:
-    return _sup.health()
+    def _dev_mode_over(self) -> None:
+        log.info("dev mode was not renewed")
+        self.set_dev_mode(None)
 
+    def _start_timer(self, seconds: float, function) -> None:
+        self._stop_timer()
+        self._timer = self._call_later(seconds, function)
 
-def mode_get() -> dict:
-    return {"mode": _sup.mode}
+    def _stop_timer(self) -> None:
+        if self._timer:
+            self._timer.cancel()
+            self._timer = None
 
-
-def mode_set(mode: str) -> dict:
-    """A manual dev-tab choice — see Supervisor.apply_mode for how this
-    overrides the presence state machine for a while."""
-    _sup.apply_mode(mode)
-    return _sup.health()
-
-
-def mode_renew() -> dict:
-    """Call periodically while the dev console stays open, so its manual
-    mode override doesn't expire mid-session (same idea as radar's live-
-    target stream renewal)."""
-    _sup.renew_manual_override()
-    return _sup.health()
-
-
-def mode_release() -> dict:
-    """The dev console closed — hand control back to the presence machine."""
-    _sup.release_manual_override()
-    return _sup.health()
-
-
-def settings(payload: dict) -> dict:
-    """One endpoint for every camera setting: resolution, frame rate,
-    recognition tolerance, plus Picamera2 image controls (brightness/
-    contrast/exposure/white balance/gain/noise reduction). Callers send
-    only the keys they want to change; unset keys keep their current value.
-    Persisted to `camera_config` so it survives a `camera-supervisor`
-    restart. Every key here takes effect live — there is no second process
-    with its own copy to restart any more.
-    """
-    from . import supervisor as sup_mod
-    from data import device_config
-
-    if "width" in payload and "height" in payload:
-        _sup.set_resolution(int(payload["width"]), int(payload["height"]))
-    if "framerate" in payload:
-        _sup.set_target_fps(int(payload["framerate"]))
-    if "recognition_tolerance" in payload:
-        _sup.set_tolerance(float(payload["recognition_tolerance"]))
-
-    controls = {k: payload[k] for k in sup_mod.CAMERA_CONTROL_KEYS
-               if k in payload}
-    if controls:
-        _sup.set_controls(controls)
-
-    to_save = dict(controls)
-    if "width" in payload and "height" in payload:
-        to_save["resolution_width"] = _sup.width
-        to_save["resolution_height"] = _sup.height
-    if "framerate" in payload:
-        to_save["framerate"] = _sup.target_fps
-    if "recognition_tolerance" in payload:
-        to_save["recognition_tolerance"] = _sup.tolerance
-    if to_save:
-        try:
-            device_config.set_many("camera", to_save)
-        except Exception:  # noqa: BLE001
-            log.exception("failed to persist camera settings")
-
-    return _sup.health()
-
-
-def dataset_list(name: str) -> dict:
-    return {"name": name, "photos": profiles.list_photos(name)}
-
-
-def dataset_delete(name: str, file: str) -> dict:
-    profiles.delete_photo(name, file)
-    return {"photos": profiles.list_photos(name)}
-
-
-def capture(name: str, file: str = None) -> dict:
-    return enrollment.capture(_sup, name, file)
-
-
-def capture_upload(name: str, data: bytes, file: str = None) -> dict:
-    return enrollment.capture_upload(name, data, file)
-
-
-def encode(name: str = None) -> dict:
-    """Kick off encoding on a background thread and reply immediately — the
-    HOG encoder takes tens of seconds for more than a handful of photos, far
-    past a sane RPC timeout. The real result lands on ENCODE_STATUS
-    (retained), which the frontend subscribes to instead of waiting here."""
-    import threading
-    from . import constants as topics
-
-    if _publish:
-        _publish(topics.ENCODE_STATUS, {"status": "running"}, retain=True)
-
-    def run() -> None:
-        result = enrollment.encode(_sup, name)
-        if _publish:
-            _publish(topics.ENCODE_STATUS,
-                     {"status": "done" if result.get("ok") else "error",
-                      **result},
-                     retain=True)
-
-    threading.Thread(target=run, daemon=True).start()
-    return {"started": True}
-
-
-def profiles_list() -> dict:
-    result = {"profiles": profiles.list_all()}
-    if _publish:
-        from . import constants as topics
-        _publish(topics.PROFILES, result, retain=True)
-    return result
-
-
-def profiles_delete(name: str) -> dict:
-    result = profiles.remove(name)
-    if _publish:
-        from . import constants as topics
-        _publish(topics.PROFILES, {"profiles": result["profiles"]}, retain=True)
-    return result
-
-
-# --------------------------------------------------------------------------- #
-# presence — drives the idle/face/gesture state machine directly now (no
-# separate recognition process to forward this to any more).
-# --------------------------------------------------------------------------- #
-def on_presence(payload: str) -> None:
-    _sup.on_presence(payload)
-
-
-# --------------------------------------------------------------------------- #
-# boot-time retained-topic primer
-# --------------------------------------------------------------------------- #
-def publish_initial_state() -> None:
-    """Prime every retained topic at startup. Without this, `profiles`
-    only ever appears after someone calls its RPC — a
-    freshly started broker would hold nothing retained for a subscriber to
-    read, forcing the app back into polling."""
-    try:
-        profiles_list()
-    except Exception:  # noqa: BLE001
-        log.exception("initial state publish failed")
+    def _mode_changed(self) -> None:
+        self._stop_timer()
+        self._profile_id = self._fingers = None
+        self._capture.set_mode(self._controller.mode)
+        if not self._controller.presence_driven:
+            self._start_timer(DEV_TIMEOUT_S, self._dev_mode_over)
+        elif self._controller.mode == FACE:
+            self._start_timer(FACE_WINDOW_S, self._face_window_over)
+        self.report()

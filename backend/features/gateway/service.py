@@ -88,6 +88,12 @@ def timeout_of(feature: str, command: str, payload: dict) -> float:
             return RESULT_TIMEOUT_S
 
 
+def is_dev_mode() -> bool:
+    """The live picture shows people at home. Until step 20 adds a password it
+    is available only during development."""
+    return is_fake()
+
+
 def is_allowed(feature: str, command: str) -> bool:
     if is_fake() and command in topics.FAKE_COMMANDS.get(feature, ()):
         return True

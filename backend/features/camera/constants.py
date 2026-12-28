@@ -1,58 +1,58 @@
-"""MQTT topics owned by the camera feature."""
+"""Fixed values of the `camera` feature. No logic. Topics are in
+shared/topics.py."""
 
-RECOGNITION = "smartmirror/camera/recognition"   # out: {"user": name|null}
-GESTURE = "smartmirror/camera/gesture"           # out: {"fingers": n}
-RESET = "smartmirror/control/reset"              # in:  clear recognition state
+# --------------------------------------------------------------------------- #
+# modes
+# --------------------------------------------------------------------------- #
+IDLE = "idle"           # nobody is searched for
+FACE = "face"           # looks for a known face
+GESTURE = "gesture"     # counts fingers
+LEARN = "learn"         # dev mode, says whom it sees until it is switched off
+DEV_MODES = (LEARN, GESTURE)
 
-# in: cross-feature presence signal ("present"/"absent"), published by
-# features/presence/ once BOTH radar and distance agree someone's there
-# (see features/presence/daemon.py) — not either sensor directly. Drives
-# idle/face/gesture inside this process (previously a separate
-# camera-recognition daemon subscribed to the radar-specific
-# smartmirror/radar/presence instead).
-PRESENCE = "smartmirror/global/presence"
+FACE_WINDOW_S = 5       # how long it looks for a face
+DEV_TIMEOUT_S = 20      # dev mode without a renewal
 
-MODE = "smartmirror/camera/mode"                 # out: current mode (retained)
-STATE = "smartmirror/camera/state"               # out: health snapshot (retained)
-PROFILES = "smartmirror/camera/profiles"         # out: profile list (retained)
-# out: {"status": "running"|"done"|"error", "ok", "output", "error"}
-# (retained) — encode() runs the HOG encoder on a background thread rather
-# than blocking the RPC reply (tens of seconds for more than a handful of
-# photos, well past a sane RPC timeout); the frontend subscribes here
-# instead of waiting on the RPC reply. Same shape/rationale as
-# features/modules/constants.py's INSTALL_PROGRESS.
-ENCODE_STATUS = "smartmirror/camera/encode/status"
+# Two fingers start a new search.
+SEARCH_AGAIN_FINGERS = 2
 
-# ---- RPC endpoints (request/reply — see MqttClient.serve) ---------------- #
-# Everything the camera used to answer over HTTP except the two binary
-# surfaces (/stream.mjpg, /photo), which stay HTTP by necessity.
-RPC = "smartmirror/camera/rpc"
-RPC_HEALTH = f"{RPC}/health"             # in: {} → health snapshot
-RPC_MODE_GET = f"{RPC}/mode/get"         # in: {} → {"mode": …}
-RPC_MODE_SET = f"{RPC}/mode/set"         # in: {"mode": …} → health — a manual
-                                         # dev-tab choice; overrides the
-                                         # idle/face/gesture presence machine
-                                         # for a while (see mode_controller.py)
-RPC_MODE_RENEW = f"{RPC}/mode/renew"     # in: {} → health — call while the
-                                         # dev console stays open, so the
-                                         # manual override above doesn't expire
-RPC_MODE_RELEASE = f"{RPC}/mode/release" # in: {} → health — the dev console
-                                         # closed; hand control back to presence
-RPC_SETTINGS = f"{RPC}/settings"         # in: {width,height,framerate,
-                                         #      recognition_tolerance,
-                                         #      brightness,contrast,
-                                         #      saturation,sharpness,auto_exposure,
-                                         #      exposure_time_us,exposure_value,
-                                         #      auto_white_balance,awb_mode,
-                                         #      analogue_gain,noise_reduction}
-                                         # (every key optional — only sent keys
-                                         # change, all take effect live) → health
-RPC_DATASET_LIST = f"{RPC}/dataset/list"      # in: {"name"} → {"photos": […]}
-RPC_DATASET_DELETE = f"{RPC}/dataset/delete"  # in: {"name","file"} → {"photos"}
-RPC_CAPTURE = f"{RPC}/capture"           # in: {"name","file"} → {"file","total"}
-RPC_ENCODE = f"{RPC}/encode"             # in: {"name"|null} → {"started": true}
-                                         # immediately; the real result comes
-                                         # on ENCODE_STATUS (retained) once the
-                                         # background encode finishes
-RPC_PROFILES_LIST = f"{RPC}/profiles/list"      # in: {} → {"profiles": […]}
-RPC_PROFILES_DELETE = f"{RPC}/profiles/delete"  # in: {"name"} → {"removed",…}
+# --------------------------------------------------------------------------- #
+# reading the camera
+# --------------------------------------------------------------------------- #
+FACE_EVERY = 10         # frames, looking for a face is slow
+GESTURE_EVERY = 3
+# The same number of fingers this many times in a row. A hand that is going up
+# to three fingers must not count as two on the way.
+STEADY_FINGERS = 3
+REOPEN_WAIT_S = 5       # after the camera failed
+RESOLUTIONS = ((640, 480), (1280, 720), (1920, 1080), (2592, 1944))
+JPEG_QUALITY = 75
+HAND_CONFIDENCE = 0.6
+
+# --------------------------------------------------------------------------- #
+# live picture
+# --------------------------------------------------------------------------- #
+HOST = "127.0.0.1"
+DEFAULT_PORT = 8001
+
+# --------------------------------------------------------------------------- #
+# settings until the first ones arrive, the same as in features/data/defaults.py
+# --------------------------------------------------------------------------- #
+DEFAULTS = {
+    "rotation": 180,
+    "resolutionWidth": 640,
+    "resolutionHeight": 480,
+    "framerate": 15,
+    "recognitionTolerance": 0.5,
+    "brightness": 0.0,
+    "contrast": 1.0,
+    "saturation": 1.0,
+    "sharpness": 1.0,
+    "autoExposure": True,
+    "exposureTimeUs": None,
+    "exposureValue": 0.0,
+    "autoWhiteBalance": True,
+    "awbMode": "Auto",
+    "analogueGain": None,
+    "noiseReduction": "Fast",
+}

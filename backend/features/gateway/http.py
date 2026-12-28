@@ -1,6 +1,7 @@
 """The HTTP side of the gateway, the only thing the app can reach.
 
     GET  /api/live                  everything known, then every change (SSE)
+    GET  /api/camera/stream         the live picture, only in dev mode
     POST /api/{feature}/{command}   send a command, get its result
 
 There are no CORS headers on purpose, and a command has to be sent as JSON.
@@ -8,16 +9,19 @@ Another website open in the same browser can then neither read the live data
 nor control the mirror.
 """
 
+import http.client
 import json
 import logging
+import os
 import queue
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlsplit
 
 from features.gateway.constants import (
-    KEEP_ALIVE_S, MAX_BODY_SIZE, SOCKET_TIMEOUT_S, STATUS_OF_ERROR,
+    DEFAULT_CAMERA_PORT, KEEP_ALIVE_S, MAX_BODY_SIZE, SOCKET_TIMEOUT_S, STATUS_OF_ERROR,
 )
 from features.gateway.mqtt import GatewayMqtt
+from features.gateway.service import is_dev_mode
 from shared.bus import BusError
 from shared.http import ThreadingHTTPServer
 
@@ -40,10 +44,13 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self) -> None:  # noqa: N802
-        if urlsplit(self.path).path == "/api/live":
-            self._live()
-        else:
-            self._error("notFound")
+        match urlsplit(self.path).path:
+            case "/api/live":
+                self._live()
+            case "/api/camera/stream" if is_dev_mode() and not self._is_from_elsewhere():
+                self._camera_stream()
+            case _:
+                self._error("notFound")
 
     def do_POST(self) -> None:  # noqa: N802
         parts = urlsplit(self.path).path.split("/")
@@ -108,6 +115,35 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(data)
+
+    def _is_from_elsewhere(self) -> bool:
+        """A picture can be shown by another website even without CORS."""
+        return self.headers.get("Sec-Fetch-Site") == "cross-site"
+
+    def _camera_stream(self) -> None:
+        port = int(os.environ.get("CAMERA_PORT", DEFAULT_CAMERA_PORT))
+        camera = http.client.HTTPConnection("127.0.0.1", port, timeout=SOCKET_TIMEOUT_S)
+        try:
+            camera.request("GET", "/stream.mjpg")
+            response = camera.getresponse()
+        except OSError:
+            camera.close()
+            self._error("cameraOffline")
+            return
+        self.close_connection = True
+        self.send_response(response.status)
+        self.send_header("Content-Type", response.headers["Content-Type"])
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        try:
+            while data := response.read1(65536):
+                self.wfile.write(data)
+        except OSError:
+            pass      # the app or the camera has gone
+        finally:
+            response.close()
+            camera.close()
 
     def _live(self) -> None:
         self.close_connection = True

@@ -210,6 +210,9 @@ New and rewritten features have the same files and the same split as the current
 
 - **Modes** in `mode_controller.py` stay: `idle`, `face`, `gesture`, and `learn` for dev mode. `presence/state` starts and ends them.
 - **`event/recognition` with `profileId` null must be sent** when 5 seconds pass without a known face. Today it is never sent and the mirror stays in `scanning`.
+- **Dev mode** (`command/mode`) can be `learn`, which says whom it sees, or `gesture`. Nothing changes by itself in it. During development on a Mac the fingers can be pretended.
+- **The most similar face** is used, not the first one that is similar enough.
+- **The number of fingers** must be the same three times in a row, so that a hand going up to three does not count as two.
 - **Two fingers** in `gesture` mode send the event and start `face` again. The hand must go down before two fingers count again.
 - **Photos** are files `dataset/{profileId}/{photoId}.jpg`. `photoId` is random and never contains the name of a person. `state/photos` is read from the disk, `createdAt` is the time of the file.
 - **Face data** use `profileId` instead of the name.

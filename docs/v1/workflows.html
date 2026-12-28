@@ -855,6 +855,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"gateway","note":"The gateway repeats this, otherwise the mode ends after 20 seconds.","messages":[{"topic":"smartmirror/camera/command/mode","to":["camera"],"data":{"mode":"learn"}}]},
 {"type":"message","from":"camera","note":"The camera now ignores whether somebody is at the mirror.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"learn","cameraOpen":true,"presenceDriven":false,"fps":15,"detectedProfileId":null,"fingerCount":null}}]},
 {"type":"message","from":"camera","note":"Whom it sees right now. Core ignores it while the mirror is asleep.","messages":[{"topic":"smartmirror/camera/event/recognition","to":["gateway","core"],"data":{"profileId":2}}]},
+{"type":"message","from":"camera","note":"The state changes with everybody who comes and goes. Only somebody known gets the message before this one.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"learn","cameraOpen":true,"presenceDriven":false,"fps":15,"detectedProfileId":2,"fingerCount":null}}]},
 {"type":"message","from":"gateway","note":"The screen was closed.","messages":[{"topic":"smartmirror/camera/command/mode","to":["camera"],"data":{"mode":null}}]},
 {"type":"message","from":"camera","note":"Back to normal operation.","messages":[{"topic":"smartmirror/camera/state","to":["gateway"],"data":{"mode":"idle","cameraOpen":true,"presenceDriven":true,"fps":15,"detectedProfileId":null,"fingerCount":null}}]}
 ]}
