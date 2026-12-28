@@ -277,7 +277,8 @@ New and rewritten features have the same files and the same split as the current
 **Where:** `MagicMirror/js/profile.js`, with small changes in `app.js` and `main.js`.
 
 - **States:** `asleep`, `scanning`, `user`, `dimming`. Send `core/state` on every change and on start.
-- `profileId` is a number everywhere. An unknown person gets the default profile. Its number is the `profileId` that `config/set` carries while nobody is at the mirror.
+- `profileId` is a number everywhere. An unknown person gets the default profile. `core` knows from `data/state/profiles` which one it is, what to call people, and that somebody was deleted.
+- **When no recognition comes within 8 seconds**, the person counts as unknown. The camera does not run, or `core` was restarted with somebody in front of the mirror.
 - **`command/active` true with nobody at the mirror** shows the default profile and starts the countdown `dimTimeoutS` right away. The state stays `user`, so the picture is not dimmed, and then changes to `asleep`. Somebody coming cancels the countdown.
 - **`event/recognition` is ignored while `asleep`.** The camera sends it in dev mode too, and that must not wake the mirror.
 - **`scenes/state`:** load the files again when `layoutVersion` differs from the loaded one. Compare for equality only. If the shown profile no longer exists in the files, switch to the default one.

@@ -43,11 +43,10 @@ const MM = (function () {
 	/**
 	 * Build the Face ID indicator inner HTML (same visual as MMM-Profile._buildProfile).
 	 * @param {string} profileClass  "success" | "error" | ""
-	 * @param {string} displayName   User display name (empty string for unknown/asleep)
 	 * @param {string} state         Current profile state
 	 * @returns {string} HTML string
 	 */
-	const buildProfileHTML = function (profileClass, displayName, state) {
+	const buildProfileHTML = function (profileClass, state) {
 		const intro = (state === "scanning") ? " intro" : "";
 		return `<div class="profile${profileClass ? " " + profileClass : ""}">
   <div class="scanner${intro}">
@@ -73,16 +72,17 @@ const MM = (function () {
       </svg>
     </div>
   </div>
-  <div class="profile-info"><div class="name">${displayName}</div></div>
+  <div class="profile-info"><div class="name"></div></div>
 </div>`;
 	};
 
 	/**
 	 * Create or update the Face ID indicator in top_center.
-	 * @param {string} state        Profile state: asleep|scanning|user|dimming
-	 * @param {string|null} currentUser  Currently recognized user key
+	 * @param {string} state     asleep, scanning, user or dimming
+	 * @param {string} name      Name of the profile that is shown
+	 * @param {boolean} isKnown  False for somebody the camera does not know
 	 */
-	const renderProfileIndicator = function (state, currentUser) {
+	const renderProfileIndicator = function (state, name, isKnown) {
 		let el = document.getElementById("mm-profile");
 		if (!el) {
 			const wrapper = selectWrapper("top_center");
@@ -106,15 +106,13 @@ const MM = (function () {
 
 		el.style.position = ""; // default — updateWrapperStates treats this as visible
 
-		const cfg = (typeof config !== "undefined" && config.profile) || {};
-		const defaultUser = cfg.defaultUser || "default";
-		const names = cfg.userDisplayNames || {};
-		const isKnown = currentUser && currentUser !== defaultUser;
-		const displayName = isKnown ? (names[currentUser] || currentUser) : "";
 		const profileClass = (state === "user" || state === "dimming")
-			? (isKnown ? "success" : "error") : "";
+			? (isKnown ? "success" : "error")
+			: "";
 
-		el.innerHTML = buildProfileHTML(profileClass, displayName, state);
+		el.innerHTML = buildProfileHTML(profileClass, state);
+		// As a text: people choose their names in the app.
+		el.querySelector(".name").textContent = isKnown ? name : "";
 		updateWrapperStates();
 	};
 
@@ -785,8 +783,8 @@ const MM = (function () {
 				});
 
 				// Core profile system: presence/face-reco → layout projection + Face ID UI
-				socket.on("PROFILE_STATE", ({ state, currentUser, layout }) => {
-					renderProfileIndicator(state, currentUser);
+				socket.on("PROFILE_STATE", ({ mode, name, isKnown, layout }) => {
+					renderProfileIndicator(mode, name, isKnown);
 					projectLayout(layout || []);
 				});
 

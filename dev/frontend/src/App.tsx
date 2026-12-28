@@ -7,6 +7,7 @@ import { Catalog } from "./panels/Catalog";
 import { Display } from "./panels/Display";
 import { Features } from "./panels/Features";
 import { Messages } from "./panels/Messages";
+import { Mirror } from "./panels/Mirror";
 import { People } from "./panels/People";
 import { Photos } from "./panels/Photos";
 import { Profiles } from "./panels/Profiles";
@@ -14,7 +15,7 @@ import { Sensors } from "./panels/Sensors";
 import { Settings } from "./panels/Settings";
 
 // What the panels below need. The page updates itself, features do not.
-const NEEDED = ["data", "radar", "distance", "presence", "display", "camera", "mic", "speaker"];
+const NEEDED = ["data", "radar", "distance", "presence", "display", "camera", "mic", "speaker", "core"];
 
 export default function App() {
   const { connected, topics, changes, log } = useLive();
@@ -36,6 +37,7 @@ export default function App() {
       <div className="columns">
         <div className="panels">
           <Features topics={topics} />
+          <Mirror topics={topics} />
           <Sensors topics={topics} />
           <Camera topics={topics} log={log} />
           <Display topics={topics} />

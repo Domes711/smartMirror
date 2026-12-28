@@ -97,6 +97,13 @@ start_all() {
   fi
   (cd dev/frontend && exec ./node_modules/.bin/vite) >"$LOG_DIR/dev-app.log" 2>&1 &
   PIDS+=("$!")
+  # Without Electron, the page of the mirror is opened in a browser.
+  if [ ! -d MagicMirror/node_modules ]; then
+    (cd MagicMirror && npm run install-mm)
+  fi
+  (cd MagicMirror && exec node ./serveronly) >"$LOG_DIR/core.log" 2>&1 &
+  PIDS+=("$!")
+  echo "mirror      http://localhost:8080"
   echo "dev app     http://localhost:5174"
   echo "gateway     http://127.0.0.1:$GATEWAY_PORT"
   echo "logs        $LOG_DIR"

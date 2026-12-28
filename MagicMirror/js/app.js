@@ -229,7 +229,7 @@ function App () {
 		// Called by the scenes feature when a brand-new module is placed in a scene.
 		app.use(express.json());
 		// Load a module into the running core. Shared by the HTTP route below
-		// and the MQTT `smartmirror/core/hot-load` handler in profile.js — the
+		// and, from step 16 of docs/v1/plan.md, by the command `module-load` — the
 		// scenes feature drives this over MQTT now, HTTP stays for manual use.
 		const hotLoadModule = async ({ moduleName, moduleId, moduleConfig }) => {
 			if (!moduleName) return { ok: false, error: "moduleName required", status: 400 };
@@ -286,7 +286,7 @@ function App () {
 		});
 
 		// Start core profile manager (presence → layout → Face ID indicator)
-		profileManager = new ProfileManager(global.config, io, { hotLoadModule });
+		profileManager = new ProfileManager(io);
 		profileManager.start();
 
 		Log.log("Sockets connected & modules started ...");

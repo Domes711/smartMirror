@@ -233,6 +233,13 @@ main {
 .wrap {
   flex-wrap: wrap;
 }
+.mirror {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 0;
+  border-radius: 12px;
+  background: #000;
+}
 .camera {
   width: 100%;
   min-height: 160px;

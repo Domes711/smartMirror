@@ -14,6 +14,7 @@ ALLOWED = {
         "message-add", "message-list", "message-delete",
         "catalog-list", "catalog-get"),
     "display": ("active",),
+    "core": ("active",),
     "radar": ("active", "stream", "calibrate"),
     "distance": ("active", "stream"),
     "mic": ("active", "record"),
