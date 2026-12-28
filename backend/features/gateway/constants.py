@@ -16,6 +16,7 @@ ALLOWED = {
     "display": ("active",),
     "radar": ("active", "stream", "calibrate"),
     "distance": ("active", "stream"),
+    "mic": ("active", "record"),
 }
 
 # What goes to /api/live. Never scenes/config/set, it contains passwords of
@@ -37,6 +38,8 @@ LIVE = (
 # Longer than the features wait for each other, so that the app learns the
 # real reason and not only `timeout`.
 RESULT_TIMEOUT_S = 15
+# More than that for a recording, on top of its length.
+RECORDING_TIMEOUT_S = 10
 
 # --------------------------------------------------------------------------- #
 # HTTP

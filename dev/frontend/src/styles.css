@@ -226,6 +226,9 @@ main {
 .wrap {
   flex-wrap: wrap;
 }
+audio {
+  height: 34px;
+}
 .features li,
 .profiles li,
 .sent li {

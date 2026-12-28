@@ -6,7 +6,9 @@ Knows nothing about MQTT or HTTP.
 import queue
 import threading
 
-from features.gateway.constants import ALLOWED, MAX_WAITING_MESSAGES
+from features.gateway.constants import (
+    ALLOWED, MAX_WAITING_MESSAGES, RECORDING_TIMEOUT_S, RESULT_TIMEOUT_S,
+)
 from shared import topics
 from shared.hardware import is_fake
 
@@ -74,6 +76,16 @@ class Live:
                     app.get_nowait()
                 except queue.Empty:
                     pass
+
+
+def timeout_of(feature: str, command: str, payload: dict) -> float:
+    """How long to wait for the result."""
+    match feature, command:
+        case "mic", "record" if isinstance(payload.get("seconds"), (int, float)):
+            # A nonsense length is refused by mic at once.
+            return max(RESULT_TIMEOUT_S, min(payload["seconds"], 60) + RECORDING_TIMEOUT_S)
+        case _:
+            return RESULT_TIMEOUT_S
 
 
 def is_allowed(feature: str, command: str) -> bool:

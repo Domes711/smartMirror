@@ -109,6 +109,13 @@ def test_null_is_a_real_value_where_it_is_allowed(service):
     assert service.config_get("camera")["exposureTimeUs"] is None
 
 
+def test_usual_names_of_the_assistant_are_accepted(service):
+    values = {"satelliteName": "Zrcadlo v koupelně 2", "wakeWord": "hey_jarvis",
+              "device": "plughw:CARD=ET201,DEV=0"}
+    service.config_save("mic", values)
+    assert values.items() <= service.config_get("mic").items()
+
+
 @pytest.mark.parametrize("value", [30, 300])
 def test_off_delay_accepts_the_limits(service, value):
     service.config_save("display", {"offDelayS": value}, 2)
@@ -140,6 +147,9 @@ def test_one_wrong_value_cancels_the_whole_save(service, refused, data_db):
     ("radar", {"exclusions": [[1, 2, 3]]}),
     ("mic", {"inputGain": 101}),
     ("mic", {"wakeWord": " "}),
+    ("mic", {"satelliteName": "x|e;id #"}),
+    ("mic", {"satelliteName": "it's"}),
+    ("mic", {"device": "a\nExecStart=/bin/sh"}),
     ("speaker", {"volume": -1}),
     ("speaker", {}),
     ("speaker", None),

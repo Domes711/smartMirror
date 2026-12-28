@@ -64,6 +64,14 @@ def test_online(live, message, expected):
     assert live.is_online("data") is expected
 
 
+@pytest.mark.parametrize("command,payload,seconds", [
+    (("data", "config-save"), {}, 15), (("mic", "record"), {"seconds": 5}, 15),
+    (("mic", "record"), {"seconds": 30}, 40), (("mic", "record"), {"seconds": 1e9}, 70),
+    (("mic", "record"), {"seconds": "x"}, 15)])
+def test_a_recording_is_given_more_time(command, payload, seconds):
+    assert service.timeout_of(*command, payload) == seconds
+
+
 def test_only_listed_commands_are_allowed():
     assert service.is_allowed("data", "config-save")
     assert not service.is_allowed("data", "catalog-save")

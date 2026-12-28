@@ -2,7 +2,7 @@
 commands."""
 
 from features.gateway import service
-from features.gateway.constants import ALLOWED, LIVE, RESULT_TIMEOUT_S
+from features.gateway.constants import ALLOWED, LIVE
 from shared import topics
 from shared.bus import Bus, BusError
 
@@ -30,6 +30,7 @@ class GatewayMqtt:
         if not self.live.is_online(feature):
             raise BusError("offline")
         if topics.is_request(feature, command):
-            return self.bus.request(feature, command, payload, RESULT_TIMEOUT_S)
+            return self.bus.request(feature, command, payload,
+                                    service.timeout_of(feature, command, payload))
         self.bus.command(feature, command, payload)
         return None

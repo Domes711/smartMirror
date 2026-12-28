@@ -8,7 +8,7 @@ import pytest
 
 from features.display.fake_driver import FakeDriver
 from features.display.mqtt import DisplayMqtt
-from features.gateway import mqtt as gateway_mqtt
+from features.gateway import service as gateway_service
 from features.gateway.constants import ALLOWED, LIVE, MAX_BODY_SIZE, STATUS_OF_ERROR
 from features.gateway.http import make_server
 from features.gateway.mqtt import GatewayMqtt
@@ -142,7 +142,7 @@ def test_without_the_broker_everything_is_offline(request_, broker, data):
 
 
 def test_a_feature_that_does_not_answer(request_, make, broker, monkeypatch):
-    monkeypatch.setattr(gateway_mqtt, "RESULT_TIMEOUT_S", 0.05)
+    monkeypatch.setattr(gateway_service, "RESULT_TIMEOUT_S", 0.05)
     make("data").start()      # online, but without commands
     broker.settle()
     assert request_("POST", "/api/data/config-save", {}) == (504, {"error": "timeout"})

@@ -11,9 +11,13 @@ from features.display.fake_driver import FakeDriver
 from features.display.mqtt import DisplayMqtt
 from features.distance.fake_driver import FakeSonar
 from features.distance.mqtt import SonarMqtt
+from features.mic.fake_driver import FakeMic
+from features.mic.mqtt import MicMqtt
 from features.presence.mqtt import PresenceMqtt
 from features.radar.fake_driver import FakeRadar
 from features.radar.mqtt import RadarMqtt
+from features.speaker.fake_driver import FakeSpeaker
+from features.speaker.mqtt import SpeakerMqtt
 from shared import topics
 from shared.bus import Bus
 from shared.tests import workflows
@@ -29,6 +33,8 @@ FINISHED = {
     "radar": lambda bus: RadarMqtt(bus, FakeRadar()),
     "distance": lambda bus: SonarMqtt(bus, FakeSonar()),
     "presence": PresenceMqtt,
+    "mic": lambda bus: MicMqtt(bus, FakeMic()),
+    "speaker": lambda bus: SpeakerMqtt(bus, FakeSpeaker()),
 }
 
 

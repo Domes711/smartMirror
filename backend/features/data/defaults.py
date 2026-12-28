@@ -32,6 +32,12 @@ def _text(value) -> bool:
     return isinstance(value, str) and value.strip() != ""
 
 
+def _plain_text(value) -> bool:
+    """For the unit file of the assistant, where quotes and other special
+    characters would mean something else. Letters of any language are fine."""
+    return _text(value) and all(c.isalnum() or c in " ._:=,-" for c in value)
+
+
 def _percent(value) -> bool:
     return _int(value) and 0 <= value <= 100
 
@@ -106,9 +112,9 @@ SETTINGS = {
         "absentAfterN": Setting(_int, 3),
     },
     "mic": {
-        "device": Setting(_text, "default"),
-        "satelliteName": Setting(_text, "Smart Mirror"),
-        "wakeWord": Setting(_text, "ok_nabu"),
+        "device": Setting(_plain_text, "default"),
+        "satelliteName": Setting(_plain_text, "Smart Mirror"),
+        "wakeWord": Setting(_plain_text, "ok_nabu"),
         "inputGain": Setting(_percent, 80),
     },
     "speaker": {

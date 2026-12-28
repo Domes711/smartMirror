@@ -1,7 +1,6 @@
 // The monitor: what it really shows, and the settings of the shown profile.
-import { useEffect, useState } from "react";
 import { isOnline, type Topics } from "../api";
-import { Card, Toggle, useCommand } from "../ui";
+import { Card, Slider, Toggle, useCommand } from "../ui";
 
 // setting -> [label, the same thing in display/state]
 const SLIDERS: Record<string, [string, string]> = {
@@ -11,27 +10,6 @@ const SLIDERS: Record<string, [string, string]> = {
   green: ["Zelená", "green"],
   blue: ["Modrá", "blue"],
 };
-
-/** Sends the value when it is released, not on every move. */
-function Slider({ label, value, onDone }: {
-  label: string;
-  /** Undefined when nobody set it and the monitor is off. */
-  value: number | undefined;
-  onDone: (value: number) => void;
-}) {
-  const [shown, setShown] = useState(value ?? 0);
-  useEffect(() => setShown(value ?? 0), [value]);
-  const done = () => value !== undefined && shown !== value && onDone(shown);
-  return (
-    <label className="slider">
-      <span>{label}</span>
-      <input type="range" min={0} max={100} value={shown} disabled={value === undefined}
-        onChange={(e) => setShown(Number(e.target.value))}
-        onPointerUp={done} onKeyUp={done} onBlur={done} />
-      <output>{value === undefined ? "?" : shown}</output>
-    </label>
-  );
-}
 
 export function Display({ topics }: { topics: Topics }) {
   const { run, error } = useCommand();

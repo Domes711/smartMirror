@@ -8,7 +8,7 @@
 #                          (rhasspy/wyoming-satellite); DISABLED at boot —
 #                          features.mic.service start/stops it to free the
 #                          mic for a test recording.
-#   mic                    this feature's own MQTT + HTTP API (:8005)
+#   mic                    this feature
 #
 # wyoming-satellite is officially deprecated upstream (superseded by Linux
 # Voice Assistant / ESPHome), but still maintained enough to run — see
@@ -22,21 +22,15 @@ echo "▸ System deps (alsa-utils, git, python3-venv)…"
 sudo apt-get update
 sudo apt-get install -y alsa-utils git python3-venv python3-pip libopenblas-dev
 
-init_db
 install_sudoers
 chmod +x "$HERE/apply-satellite-unit.sh"
 
-# mic_config seeds `device`/`satellite_name`/`wake_word` on first read
-# (features/mic/config.py DEFAULTS), same pattern as radar — read them now so
-# the generated units below match whatever got seeded or was already set.
-# A later change to any of these three over MQTT re-runs the same
-# apply-satellite-unit.sh (see features/mic/service.py), so this is the only
-# place that substitutes the template by hand.
+# The units start with the defaults. When mic gets the real settings from data,
+# it runs apply-satellite-unit.sh, which writes the unit again if it differs.
 read -r DEVICE SATELLITE_NAME WAKE_WORD <<EOF
 $(PYTHONPATH="$BACKEND_DIR" "$PY" -c '
-from features.mic import config
-cfg = config.load()
-print(cfg["device"], cfg["satellite_name"].replace(" ", "_"), cfg["wake_word"])
+from features.mic.constants import DEFAULTS as d
+print(d["device"], d["satelliteName"].replace(" ", "_"), d["wakeWord"])
 ')
 EOF
 SATELLITE_NAME="${SATELLITE_NAME//_/ }"
@@ -98,6 +92,6 @@ enable_unit mic
 systemctl status --no-pager --lines=0 mic || true
 
 echo
-echo "✓ Mic API on 127.0.0.1:8005 (unit: mic)."
+echo "✓ Mic installed (unit: mic)."
 echo "  Satellite listens on tcp://$(hostname -I | awk '{print $1}'):10700 — add it manually in HA (Settings → Devices → Wyoming Protocol)."
 echo "  List ALSA devices: arecord -L"

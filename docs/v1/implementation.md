@@ -224,6 +224,8 @@ New and rewritten features have the same files and the same split as the current
 **Where:** `backend/features/mic/`. It keeps controlling the satellite service of Home Assistant.
 
 - `record` takes at most 30 seconds, pauses the assistant and always starts it again, also after an error. The recording goes into the result, no file is kept.
+- The assistant listens after every start of `mic`. Switching it off lasts until the next start.
+- `apply-satellite-unit.sh` runs as root and writes the settings into a unit file, so it refuses special characters, and `data` refuses them too.
 
 ### `speaker` (new)
 

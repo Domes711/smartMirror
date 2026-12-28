@@ -1,30 +1,34 @@
-"""All constants for the mic feature: MQTT topics and the two systemd units
-it arbitrates. No logic — just names and values.
+"""Fixed values of the `mic` feature. No logic. Topics are in shared/topics.py.
 
-The microphone is a Wyoming satellite (rhasspy/wyoming-satellite +
-rhasspy/wyoming-openwakeword) streaming to Home Assistant's Assist pipeline —
-this feature does not implement wake-word or voice assistant logic itself,
-it only configures the satellite and arbitrates the USB mic hardware for test
-recordings (same shape as the camera's exclusive-hardware arbitration).
+The assistant itself is not here. It is a Wyoming satellite, a separate
+program that listens for the wake word and talks to Home Assistant. This
+feature only sets it up, switches it, and borrows the microphone for a test.
 """
 
-BASE = "smartmirror/mic"
+import os
 
-# ---- RPC ------------------------------------------------------------------ #
-RPC = f"{BASE}/rpc"
-RPC_CONFIG_GET = f"{RPC}/config/get"      # in: {} → {device, satellite_name, wake_word, input_gain}
-RPC_CONFIG_SET = f"{RPC}/config/set"      # in: {<key>: <value>, …} → same shape
-RPC_TEST_RECORD = f"{RPC}/test_record"    # in: {"seconds"} → {ok, id, seconds}
-RPC_SERVICE_GET = f"{RPC}/service/get"    # in: {} → {active, available}
-RPC_SERVICE_SET = f"{RPC}/service/set"    # in: {"active"} → same
+SATELLITE_UNIT = "wyoming-satellite"
+APPLY_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "apply-satellite-unit.sh")
 
-# The two systemd units this feature starts/stops to free the USB mic for a
-# test recording, then restarts. wyoming-satellite depends on
-# wyoming-openwakeword (Requires=), so stopping/starting the satellite alone
-# is enough — the wake-word service can stay up, it holds no mic handle.
-SERVICE_NAME = "wyoming-satellite"
-WAKE_WORD_SERVICE_NAME = "wyoming-openwakeword"
+# The usual name of the recording volume on USB microphones.
+GAIN_CONTROL = "Mic"
 
-# ALSA mixer control the input_gain config key maps onto. `amixer` names vary
-# by card, but 'Mic' is the common USB-mic capture control.
-ALSA_MIC_CONTROL = "Mic"
+# --------------------------------------------------------------------------- #
+# recording
+# --------------------------------------------------------------------------- #
+MAX_RECORDING_S = 30
+# The same quality the assistant hears. Half a minute has less than 1 MB.
+SAMPLE_RATE = 16000
+# The satellite needs a moment to let the microphone go.
+RELEASE_WAIT_S = 1
+
+# --------------------------------------------------------------------------- #
+# settings until the first ones arrive, the same as in features/data/defaults.py
+# --------------------------------------------------------------------------- #
+DEFAULTS = {
+    "device": "default",
+    "satelliteName": "Smart Mirror",
+    "wakeWord": "ok_nabu",
+    "inputGain": 80,
+}

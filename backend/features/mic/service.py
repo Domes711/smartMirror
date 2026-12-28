@@ -1,168 +1,79 @@
-"""Business logic for the mic feature, on demand.
+"""Rules of the `mic` feature: when the assistant listens and a test recording.
 
-Called by mqtt.py in response to a request; calls config.py for settings and
-shared.systemctl for the two Wyoming units. Knows nothing about MQTT topics.
-
-Test recording is the one piece of exclusive-hardware arbitration this
-feature needs: the satellite holds the USB mic open continuously (its own
-`arecord` subprocess via `--mic-command`), so a one-off test recording must
-stop it first, record, then start it again — same shape as the camera
-supervisor stopping `camera-recognition` before a test/learn capture, just
-without a dedicated supervisor module since there is no persistent capture
-loop or mode machine here to justify one.
+Called by mqtt.py, calls the driver. Knows nothing about MQTT. All functions
+must be called from one thread, except for record().
 """
 
 import logging
-import os
-import re
-import subprocess
 import time
-import uuid
 
-from shared import paths, systemctl
-
-from . import config
-from .constants import ALSA_MIC_CONTROL, SERVICE_NAME
+from features.mic.constants import DEFAULTS
 
 log = logging.getLogger(__name__)
 
-MAX_TEST_SECONDS = 30
-RECORDING_FILE = "last.wav"
-SATELLITE_STOP_WAIT_S = 1.0   # let arecord release the ALSA device
-
-# Changing any of these three means the live wyoming-satellite.service's
-# ExecStart (built from this template at setup.sh/apply time) no longer
-# matches what is actually running — see _apply_satellite_unit().
-_UNIT_AFFECTING_KEYS = ("device", "satellite_name", "wake_word")
-
-APPLY_SCRIPT = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "apply-satellite-unit.sh")
+SATELLITE_SETTINGS = ("device", "satelliteName", "wakeWord")
 
 
-# --------------------------------------------------------------------------- #
-# config
-# --------------------------------------------------------------------------- #
-def config_get(profile: str = "default") -> dict:
-    return config.load(profile)
+class Mic:
+    def __init__(self, driver, send_state):
+        self._driver = driver
+        self._send_state = send_state
+        self._settings = dict(DEFAULTS)
+        self._used = {}             # settings the devices already have
+        self._wanted = True         # whether the assistant should listen
+        self._reported = None       # the last state that was sent
+        self._recording = False
 
+    def start(self) -> None:
+        """The satellite is not started by the system, so that nobody else
+        holds the microphone."""
+        self._switch()
 
-def config_set(values: dict, profile: str = "default") -> dict:
-    cfg = config.load(profile)
-    unknown = set(values) - set(config.KEYS)
-    if unknown:
-        raise ValueError(f"unknown mic config key(s): {', '.join(sorted(unknown))}")
-    config.save(values, profile=profile)
-    cfg = config.load(profile)
-    if "input_gain" in values:
-        _apply_input_gain(cfg["device"], cfg["input_gain"])
-    if any(k in values for k in _UNIT_AFFECTING_KEYS):
-        _apply_satellite_unit(cfg)
-    return cfg
+    def set_active(self, active: bool) -> None:
+        self._wanted = active
+        # Otherwise it is decided when the recording ends.
+        if not self._recording:
+            self._switch()
 
+    def _switch(self) -> None:
+        if self._driver.is_listening() != self._wanted:
+            self._driver.set_listening(self._wanted)
+        listening = self._driver.is_listening()
+        if listening != self._reported:
+            self._reported = listening
+            self._send_state({"active": listening})
 
-_CARD_RE = re.compile(r"CARD=([^,]+)")
+    def set_settings(self, settings: dict) -> None:
+        self._settings = {**DEFAULTS, **settings}
+        if self._changed("device", "inputGain"):
+            self._driver.set_gain(self._settings["device"], self._settings["inputGain"])
+        if self._changed(*SATELLITE_SETTINGS):
+            self._driver.apply_satellite(*(self._settings[k] for k in SATELLITE_SETTINGS))
+        self._used = self._settings
 
+    def _changed(self, *keys: str) -> bool:
+        return any(self._used.get(k) != self._settings[k] for k in keys)
 
-def _mixer_device(pcm_device: str) -> str:
-    """`amixer -D` wants the *mixer* control device (`hw:CARD=X`), not the
-    PCM stream device (`plughw:CARD=X,DEV=0`) `arecord`/the satellite use —
-    they look alike but are not interchangeable: `amixer -D
-    plughw:CARD=X,DEV=0` fails with "Invalid CTL" even though the same
-    string is exactly what `arecord -D` wants. Extract the card name and
-    rebuild the `hw:CARD=` form amixer expects. Falls back to the device
-    string unchanged if it is not a `CARD=`-style name (e.g. plain
-    `"default"`) — amixer handles that case itself.
-    """
-    m = _CARD_RE.search(pcm_device or "")
-    return f"hw:CARD={m.group(1)}" if m else pcm_device
+    # ----------------------------------------------------------------------- #
+    # test recording
+    # ----------------------------------------------------------------------- #
+    def begin_recording(self) -> bool:
+        """Take the microphone from the assistant. False when somebody is
+        already recording."""
+        if self._recording:
+            return False
+        self._recording = True
+        if self._driver.is_listening():
+            self._driver.set_listening(False)
+        return True
 
+    def record(self, seconds: int) -> bytes:
+        """Takes as long as the recording, so it runs on its own thread."""
+        time.sleep(self._driver.RELEASE_WAIT_S)
+        return self._driver.record(self._settings["device"], seconds)
 
-def _apply_input_gain(device: str, percent: int) -> None:
-    """Best-effort `amixer` call — a config write must not fail just because
-    the mixer control name differs on this card."""
-    mixer_device = _mixer_device(device)
-    try:
-        res = subprocess.run(
-            ["amixer", "-D", mixer_device, "sset", ALSA_MIC_CONTROL, f"{percent}%"],
-            check=False, capture_output=True, text=True, timeout=10,
-            stdin=subprocess.DEVNULL)
-        if res.returncode != 0:
-            log.warning("amixer set %s on %s failed (rc=%d): %s",
-                       ALSA_MIC_CONTROL, mixer_device, res.returncode,
-                       (res.stderr or "").strip())
-    except Exception as exc:  # noqa: BLE001
-        log.warning("amixer set %s on %s failed: %s", ALSA_MIC_CONTROL,
-                   mixer_device, exc)
-
-
-def _apply_satellite_unit(cfg: dict) -> None:
-    """Regenerate wyoming-satellite.service from the template + restart it
-    (if it was running), so `device`/`satellite_name`/`wake_word` changes
-    reach the live unit instead of only the DB. Best-effort — a config write
-    must still succeed even if the sudoers rule or the satellite install is
-    missing (e.g. in tests, or before setup.sh has run).
-    """
-    rc, out = systemctl.run_privileged_script(
-        APPLY_SCRIPT, cfg["device"], cfg["satellite_name"], cfg["wake_word"])
-    if rc != 0:
-        log.warning("apply-satellite-unit.sh failed: %s", out)
-
-
-# --------------------------------------------------------------------------- #
-# satellite service control
-# --------------------------------------------------------------------------- #
-def service_status() -> dict:
-    return {"active": systemctl.is_active(SERVICE_NAME),
-           "available": systemctl.exists(SERVICE_NAME)}
-
-
-def service_set(active: bool) -> dict:
-    systemctl.run("start" if active else "stop", SERVICE_NAME)
-    return service_status()
-
-
-# --------------------------------------------------------------------------- #
-# test recording
-# --------------------------------------------------------------------------- #
-def _recording_path() -> str:
-    return os.path.join(paths.MIC_RECORDINGS_DIR, RECORDING_FILE)
-
-
-def test_recording(seconds: float) -> dict:
-    """Record `seconds` of audio from the configured ALSA device, releasing
-    the satellite's hold on the mic first if it is running.
-
-    Overwrites the previous test recording — this is a diagnostic tool, not
-    a history, so there is exactly one file to fetch over HTTP.
-    """
-    seconds = float(seconds or 0)
-    if not 0 < seconds <= MAX_TEST_SECONDS:
-        raise ValueError(f"seconds must be between 0 and {MAX_TEST_SECONDS}")
-
-    device = config.load()["device"]
-    was_active = systemctl.is_active(SERVICE_NAME)
-    if was_active:
-        systemctl.run("stop", SERVICE_NAME)
-        time.sleep(SATELLITE_STOP_WAIT_S)
-
-    rec_id = uuid.uuid4().hex
-    dest = _recording_path()
-    try:
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        res = subprocess.run(
-            ["arecord", "-D", device, "-d", str(int(round(seconds))),
-             "-f", "cd", dest],
-            check=False, capture_output=True, text=True,
-            timeout=seconds + 10, stdin=subprocess.DEVNULL)
-        if res.returncode != 0:
-            raise RuntimeError("arecord failed: " + (res.stderr or "")[-400:])
-    finally:
-        if was_active:
-            systemctl.run("start", SERVICE_NAME)
-
-    return {"ok": True, "id": rec_id, "seconds": seconds}
-
-
-def recording_path() -> str:
-    """Path to the last test recording, for http.py to serve."""
-    return _recording_path()
+    def end_recording(self) -> None:
+        """Always, also after an error. Gives the microphone back, unless the
+        assistant was switched off meanwhile."""
+        self._recording = False
+        self._switch()

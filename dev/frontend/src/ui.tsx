@@ -39,6 +39,27 @@ export function Toggle({ on, onChange, label, disabled }: {
   );
 }
 
+/** Sends the value when it is released, not on every move. */
+export function Slider({ label, value, onDone }: {
+  label: string;
+  /** Undefined when it is not known. */
+  value: number | undefined;
+  onDone: (value: number) => void;
+}) {
+  const [shown, setShown] = useState(value ?? 0);
+  useEffect(() => setShown(value ?? 0), [value]);
+  const done = () => value !== undefined && shown !== value && onDone(shown);
+  return (
+    <label className="slider">
+      <span>{label}</span>
+      <input type="range" min={0} max={100} value={shown} disabled={value === undefined}
+        onChange={(e) => setShown(Number(e.target.value))}
+        onPointerUp={done} onKeyUp={done} onBlur={done} />
+      <output>{value === undefined ? "?" : shown}</output>
+    </label>
+  );
+}
+
 export function ProfileSelect({ profiles, value, onChange }: {
   profiles: Profile[];
   value: number;
