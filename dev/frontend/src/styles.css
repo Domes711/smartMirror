@@ -136,6 +136,13 @@ input[aria-invalid="true"] {
 .dot.off {
   background: var(--signal);
 }
+.warning {
+  padding: 10px 14px;
+  border: 1px solid var(--butter-line);
+  border-radius: 10px;
+  background: var(--butter-soft);
+  font-size: 13px;
+}
 .error {
   font-size: 13px;
   color: var(--signal);

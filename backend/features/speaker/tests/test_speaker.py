@@ -9,7 +9,7 @@ from features.speaker import driver
 from features.speaker.constants import DEFAULTS
 from features.speaker.fake_driver import FakeSpeaker
 from features.speaker.mqtt import SpeakerMqtt
-from shared import alsa, topics
+from shared import topics, volume
 from shared.bus import Bus
 from shared.tests.fake_broker import FakeBroker
 from shared.tests.workflows import replay
@@ -63,14 +63,14 @@ def amixer(monkeypatch):
             "sget": "  Front Left: Playback 89 [60%] [-20.00dB] [on]\n",
         }.get(command[3], "")
         return subprocess.CompletedProcess(command, 0, output, "")
-    monkeypatch.setattr(alsa.subprocess, "run", run)
+    monkeypatch.setattr(volume.subprocess, "run", run)
     return calls
 
 
 @pytest.mark.parametrize("device,mixer", [
     ("plughw:CARD=ET201,DEV=0", "hw:CARD=ET201"), ("default", "default")])
 def test_the_mixer_of_a_device(device, mixer):
-    assert alsa.mixer_of(device) == mixer
+    assert volume.mixer_of(device) == mixer
 
 
 def test_the_volume_the_card_has_is_used(amixer):
@@ -83,6 +83,6 @@ def test_the_volume_the_card_has_is_used(amixer):
     lambda c, **_: subprocess.CompletedProcess(c, 1, "", "Invalid CTL"),
     lambda c, **_: (_ for _ in ()).throw(FileNotFoundError())])
 def test_a_card_that_does_not_answer_is_not_a_crash(monkeypatch, problem):
-    monkeypatch.setattr(alsa.subprocess, "run", problem)
+    monkeypatch.setattr(volume.subprocess, "run", problem)
     driver.set_volume("default", 35)
     assert driver.get_volume("default") is None

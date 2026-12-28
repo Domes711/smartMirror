@@ -29,7 +29,7 @@ def main() -> int:
         signal.signal(number, lambda *_: stop.set())
 
     bus = Bus("mic")
-    MicMqtt(bus, FakeMic() if is_fake() else driver).start()
+    MicMqtt(bus, FakeMic(use_mac=True) if is_fake() else driver).start()
     log.info("started%s", " with a pretend microphone" if is_fake() else "")
     stop.wait()
     bus.stop()

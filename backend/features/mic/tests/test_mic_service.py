@@ -1,6 +1,7 @@
 """Rules of the microphone: who has it and when the assistant listens."""
 
 import io
+import json
 import subprocess
 import wave
 
@@ -9,7 +10,9 @@ import pytest
 from features.data import defaults
 from features.mic import driver
 from features.mic.constants import DEFAULTS, SAMPLE_RATE
-from features.mic.fake_driver import FakeMic, tone
+from features.mic.fake_driver import (
+    FakeMic, is_silent, mac_input, record_on_mac, tone,
+)
 from features.mic.service import Mic
 
 
@@ -103,6 +106,63 @@ def test_an_assistant_switched_on_during_a_recording_waits_for_its_end(m):
 def test_the_pretend_recording_can_be_played():
     with wave.open(io.BytesIO(tone(2))) as wav:
         assert (wav.getframerate(), wav.getnframes()) == (SAMPLE_RATE, 2 * SAMPLE_RATE)
+
+
+def test_a_silent_recording_is_noticed():
+    file = io.BytesIO()
+    with wave.open(file, "wb") as wav:
+        wav.setparams((1, 2, SAMPLE_RATE, 0, "NONE", ""))
+        wav.writeframes(bytes(100))
+    assert is_silent(file.getvalue()) and not is_silent(tone(1))
+
+
+def test_the_microphone_of_the_mac_is_used_only_when_asked(monkeypatch):
+    commands = []
+
+    def ffmpeg(command, **_):
+        commands.append(command)
+        with open(command[-1], "wb") as f:
+            f.write(tone(1))
+        return subprocess.CompletedProcess(command, 0, "", "")
+    monkeypatch.setattr("features.mic.fake_driver.shutil.which", lambda _n: "/ffmpeg")
+    monkeypatch.setattr("features.mic.fake_driver.mac_input", lambda: "Mikrofon")
+    monkeypatch.setattr("features.mic.fake_driver.time.sleep", lambda _s: None)
+    monkeypatch.setattr("features.mic.fake_driver.subprocess.run", ffmpeg)
+    FakeMic().record("default", 1)
+    assert commands == []
+    assert FakeMic(use_mac=True).record("default", 1) == tone(1)
+    assert commands[0][0] == "ffmpeg" and ":Mikrofon" in commands[0]
+
+
+def test_a_failed_recording_on_the_mac_says_why(monkeypatch):
+    monkeypatch.setattr("features.mic.fake_driver.subprocess.run", lambda c, **_:
+                        subprocess.CompletedProcess(c, 1, "", "Input/output error"))
+    with pytest.raises(OSError, match="Input/output"):
+        record_on_mac("Mikrofon", 1)
+
+
+BUILT_IN = {"_name": "Mikrofon MacBook Air", "coreaudio_device_input": 1,
+            "coreaudio_device_transport": "coreaudio_device_type_builtin"}
+VIRTUAL = {"_name": "BlackHole 2ch", "coreaudio_device_input": 2,
+           "coreaudio_device_transport": "coreaudio_device_type_virtual"}
+USB = {"_name": "USB", "coreaudio_device_input": 1,
+       "coreaudio_device_transport": "coreaudio_device_type_usb"}
+SPEAKERS = {"_name": "Reproduktory", "coreaudio_device_output": 2}
+CHOSEN = {"coreaudio_default_audio_input_device": "spaudio_yes"}
+
+
+@pytest.mark.parametrize("devices,expected", [
+    ([SPEAKERS, USB, BUILT_IN | CHOSEN], "Mikrofon MacBook Air"),
+    ([BUILT_IN, USB | CHOSEN], "USB"),
+    ([VIRTUAL | CHOSEN, USB, BUILT_IN], "Mikrofon MacBook Air"),
+    ([VIRTUAL | CHOSEN], "BlackHole 2ch"),
+    ([SPEAKERS], None)])
+def test_a_virtual_microphone_is_used_only_when_there_is_no_other(
+        monkeypatch, devices, expected):
+    output = json.dumps({"SPAudioDataType": [{"_items": devices}]})
+    monkeypatch.setattr("features.mic.fake_driver.subprocess.run", lambda c, **_:
+                        subprocess.CompletedProcess(c, 0, output, ""))
+    assert mac_input() == expected
 
 
 def test_the_real_recording_leaves_no_file(monkeypatch):

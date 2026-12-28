@@ -1,6 +1,6 @@
 // A page for trying out what is finished. Every step of docs/v1/plan.md that
 // has something to try adds a panel here.
-import { useLive } from "./api";
+import { isOnline, useLive } from "./api";
 import { Audio } from "./panels/Audio";
 import { Catalog } from "./panels/Catalog";
 import { Display } from "./panels/Display";
@@ -11,8 +11,12 @@ import { Profiles } from "./panels/Profiles";
 import { Sensors } from "./panels/Sensors";
 import { Settings } from "./panels/Settings";
 
+// What the panels below need. The page updates itself, features do not.
+const NEEDED = ["data", "radar", "distance", "presence", "display", "mic", "speaker"];
+
 export default function App() {
   const { connected, topics, changes, log } = useLive();
+  const missing = NEEDED.filter((name) => !isOnline(topics, name));
   return (
     <main>
       <header className="top">
@@ -22,6 +26,11 @@ export default function App() {
           {connected ? "gateway připojená" : "gateway neběží, spusť dev/v1.sh"}
         </span>
       </header>
+      {connected && missing.length > 0 && (
+        <p className="warning" role="status">
+          Neběží: {missing.join(", ")}. Ukonči dev/v1.sh pomocí Ctrl+C a spusť ho znovu.
+        </p>
+      )}
       <div className="columns">
         <div className="panels">
           <Features topics={topics} />

@@ -7,7 +7,7 @@ import tempfile
 from features.mic.constants import (
     APPLY_SCRIPT, GAIN_CONTROL, RELEASE_WAIT_S, SAMPLE_RATE, SATELLITE_UNIT,
 )
-from shared import alsa, systemctl
+from shared import systemctl, volume
 
 __all__ = ["RELEASE_WAIT_S", "apply_satellite", "is_listening", "record",
            "set_gain", "set_listening"]
@@ -28,7 +28,7 @@ def apply_satellite(device: str, name: str, wake_word: str) -> None:
 
 
 def set_gain(device: str, percent: int) -> None:
-    alsa.set_percent(device, GAIN_CONTROL, percent)
+    volume.set_percent(device, GAIN_CONTROL, percent)
 
 
 def record(device: str, seconds: int) -> bytes:

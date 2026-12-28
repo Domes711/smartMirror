@@ -3,13 +3,13 @@
 import logging
 
 from features.speaker.constants import VOLUME_CONTROLS
-from shared import alsa
+from shared import volume
 
 log = logging.getLogger(__name__)
 
 
 def _control(device: str) -> str | None:
-    available = alsa.controls(device)
+    available = volume.controls(device)
     for name in VOLUME_CONTROLS:
         if name in available:
             return name
@@ -20,10 +20,10 @@ def _control(device: str) -> str | None:
 def set_volume(device: str, percent: int) -> None:
     control = _control(device)
     if control:
-        alsa.set_percent(device, control, percent)
+        volume.set_percent(device, control, percent)
 
 
 def get_volume(device: str) -> int | None:
     """What the card really has, None when it cannot be read."""
     control = _control(device)
-    return alsa.get_percent(device, control) if control else None
+    return volume.get_percent(device, control) if control else None
