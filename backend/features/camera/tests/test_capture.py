@@ -161,6 +161,17 @@ def test_a_webcam_is_open_only_when_it_is_needed(make):
     assert Camera.last.closed
 
 
+def test_a_photo_can_be_taken_also_with_a_closed_webcam(make, monkeypatch):
+    monkeypatch.setattr(Camera, "read", lambda _self: ["frame"])
+    monkeypatch.setattr("features.camera.capture.PHOTO_TIMEOUT_S", 0.1)
+    capture = make(keep_open=False)
+    assert capture.take_photo() == ["frame"]
+    until(lambda: not capture.is_open)
+    Camera.broken = True
+    monkeypatch.setattr(Camera, "read", lambda _self: 1 / 0)
+    assert capture.take_photo() is None
+
+
 def test_steady_fingers():
     steady = SteadyCount()
     # A hand goes up to three, stays, and goes down again.

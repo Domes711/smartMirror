@@ -239,6 +239,28 @@ main {
   border-radius: 12px;
   background: #0c0d0b;
 }
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.photos figure {
+  position: relative;
+  margin: 0;
+}
+.photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.photos button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 2px 8px;
+}
 audio {
   height: 34px;
 }

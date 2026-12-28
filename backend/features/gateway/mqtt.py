@@ -1,8 +1,10 @@
 """The gateway and the broker: collects messages for the apps and sends their
 commands."""
 
+import base64
+
 from features.gateway import service
-from features.gateway.constants import ALLOWED, LIVE
+from features.gateway.constants import ALLOWED, INTERNAL, LIVE
 from shared import topics
 from shared.bus import Bus, BusError
 
@@ -14,8 +16,9 @@ class GatewayMqtt:
         for pattern in LIVE:
             bus.on(pattern, live.take)
         bus.on_lost(live.forget)
-        for feature, commands in ALLOWED.items():
-            bus.uses(feature, *(c for c in commands if topics.is_request(feature, c)))
+        for table in (ALLOWED, INTERNAL):
+            for feature, commands in table.items():
+                bus.uses(feature, *(c for c in commands if topics.is_request(feature, c)))
 
     def start(self) -> None:
         self.bus.start()
@@ -26,6 +29,17 @@ class GatewayMqtt:
             raise BusError("notFound")
         if "requestId" in payload:      # the gateway makes its own
             raise BusError("invalidInput")
+        return self._send(feature, command, payload)
+
+    def photo(self, photo_id: str) -> tuple[str, bytes]:
+        """Type and content. Raises BusError."""
+        return self._file("camera", "photo-get", {"photoId": photo_id})
+
+    def _file(self, feature: str, command: str, payload: dict) -> tuple[str, bytes]:
+        result = self._send(feature, command, payload)
+        return result["type"], base64.b64decode(result["data"])
+
+    def _send(self, feature: str, command: str, payload: dict) -> dict | None:
         # At once, without waiting for an answer that cannot come.
         if not self.live.is_online(feature):
             raise BusError("offline")

@@ -1,5 +1,6 @@
 """The gateway as the app sees it: real HTTP, a broker in memory."""
 
+import base64
 import http.client
 import json
 import threading
@@ -161,7 +162,8 @@ def test_anything_not_on_the_list_is_refused(request_, broker, data, path):
     (400, "{", JSON), (400, "[]", JSON), (400, "", JSON),
     (400, {"requestId": "a1"}, JSON),
     (415, "{}", {"Content-Type": "text/plain"}), (415, "{}", {}),
-    (413, "{}", {**JSON, "Content-Length": str(MAX_BODY_SIZE + 1)}),
+    (413, " " * (MAX_BODY_SIZE + 1), JSON),
+    (413, "{}", {**JSON, "Content-Length": str(10 ** 12)}),
     (413, "{}", {**JSON, "Content-Length": "-1"}),
     (411, "{}", {**JSON, "Content-Length": "x"}),
 ])
@@ -221,6 +223,48 @@ def test_no_live_pattern_matches_the_scenes_or_a_result():
                   topics.command("data", "profile-module-add"),
                   topics.stream("ai_modules", "setup/x1")):
         assert not any(topics.matches(pattern, topic) for pattern in LIVE)
+
+
+# --------------------------------------------------------------------------- #
+# photos
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def photo_camera(make, broker):
+    def get(payload):
+        if payload["photoId"] != "k3f9x2":
+            raise BusError("notFound")
+        return {"type": "image/jpeg", "data": base64.b64encode(b"JPEG").decode()}
+    bus = make("camera")
+    bus.received = []
+    bus.on_command("photo-get", get)
+    bus.on_command("photo-put", lambda p: bus.received.append(len(p["data"])) or {"photoId": "a"})
+    bus.start()
+    broker.settle()
+    return bus
+
+
+def test_a_photo_is_an_ordinary_picture(port, photo_camera):
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    connection.request("GET", "/api/photos/k3f9x2")
+    response = connection.getresponse()
+    assert (response.status, response.headers["Content-Type"], response.read()) == (
+        200, "image/jpeg", b"JPEG")
+    connection.close()
+
+
+def test_a_photo_that_cannot_be_shown(request_, broker, photo_camera):
+    assert request_("GET", "/api/photos/other")[0] == 404
+    assert request_("GET", "/api/photos/k3f9x2", headers={"Sec-Fetch-Site": "cross-site"})[0] == 404
+    broker.crash("camera")
+    broker.settle()
+    assert request_("GET", "/api/photos/k3f9x2") == (503, {"error": "offline"})
+
+
+def test_only_a_photo_can_be_large(request_, photo_camera, data):
+    large = {"profileId": 2, "data": "x" * (MAX_BODY_SIZE + 1)}
+    assert request_("POST", "/api/camera/photo-put", large)[0] == 200
+    assert photo_camera.received == [MAX_BODY_SIZE + 1]
+    assert request_("POST", "/api/data/config-save", large)[0] == 413
 
 
 # --------------------------------------------------------------------------- #

@@ -77,26 +77,7 @@ pip_install -r "$HERE/requirements.txt"
 # release that works with the system libturbojpeg on Bookworm.
 pip_install "PyTurboJPEG<2.0"
 
-init_db
 install_sudoers
-
-# One-shot migration: the enrolled faces used to live in the repo at
-# camera/dataset/ and camera/encoded_faces.pickle. They are per-Pi data, so
-# they move under backend/var/ (gitignored) and get indexed into SQLite.
-LEGACY_DATASET="$REPO_ROOT/camera/dataset"
-if [ -d "$LEGACY_DATASET" ] && [ ! -e "$BACKEND_DIR/var/dataset/.migrated" ]; then
-  echo "▸ Migrating face dataset → backend/var/dataset/…"
-  mkdir -p "$BACKEND_DIR/var/dataset"
-  cp -rn "$LEGACY_DATASET/." "$BACKEND_DIR/var/dataset/" 2>/dev/null || true
-  touch "$BACKEND_DIR/var/dataset/.migrated"
-fi
-LEGACY_PICKLE="$REPO_ROOT/camera/encoded_faces.pickle"
-if [ -f "$LEGACY_PICKLE" ] && [ ! -f "$BACKEND_DIR/var/encoded_faces.pickle" ]; then
-  cp "$LEGACY_PICKLE" "$BACKEND_DIR/var/encoded_faces.pickle"
-fi
-# Index whatever is on disk into camera_photos / profiles.
-PYTHONPATH="$BACKEND_DIR" "$PY" -c \
-  'from features.camera import profiles; print("  profiles:", [p["name"] for p in profiles.list_all()])' || true
 
 install_unit camera-supervisor "Camera Supervisor (recognition + stream + enrollment)" \
   "features.camera.daemon"

@@ -24,10 +24,19 @@ GESTURE_EVERY = 3
 # The same number of fingers this many times in a row. A hand that is going up
 # to three fingers must not count as two on the way.
 STEADY_FINGERS = 3
+WARM_UP_FRAMES = 5
 REOPEN_WAIT_S = 5       # after the camera failed
 RESOLUTIONS = ((640, 480), (1280, 720), (1920, 1080), (2592, 1944))
 JPEG_QUALITY = 75
 HAND_CONFIDENCE = 0.6
+
+# --------------------------------------------------------------------------- #
+# photos
+# --------------------------------------------------------------------------- #
+MAX_PHOTO_SIDE = 1280       # enough for a face, and training is faster
+PHOTO_QUALITY = 90
+PHOTO_TIMEOUT_S = 8         # to open a closed camera and take one
+TRAINING_TIMEOUT_S = 600
 
 # --------------------------------------------------------------------------- #
 # live picture

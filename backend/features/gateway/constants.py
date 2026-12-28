@@ -17,7 +17,12 @@ ALLOWED = {
     "radar": ("active", "stream", "calibrate"),
     "distance": ("active", "stream"),
     "mic": ("active", "record"),
-    "camera": ("mode",),
+    "camera": ("mode", "photo-put", "photo-capture", "photo-delete", "train"),
+}
+
+# Commands the gateway sends itself, for its own addresses.
+INTERNAL = {
+    "camera": ("photo-get",),
 }
 
 # What goes to /api/live. Never scenes/config/set, it contains passwords of
@@ -63,6 +68,9 @@ STATUS_OF_ERROR = {
 }
 
 MAX_BODY_SIZE = 1024 * 1024
+# 15 MB, as text it is a third longer.
+MAX_PHOTO_BODY_SIZE = 21 * 1024 * 1024
+MAX_SKIPPED_SIZE = 64 * 1024 * 1024
 DEFAULT_CAMERA_PORT = 8001      # the live picture, on this computer
 # A connection that does not move for this long is closed.
 SOCKET_TIMEOUT_S = 30

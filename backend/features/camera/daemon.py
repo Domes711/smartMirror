@@ -18,6 +18,7 @@ from features.camera.fake_driver import Webcam
 from features.camera.gestures import HandDetector
 from features.camera.http import make_server
 from features.camera.mqtt import CameraMqtt
+from features.camera.photos import Photos
 from features.camera.picture import Picture
 from features.camera.recognition import FaceRecognizer
 from shared import paths
@@ -43,7 +44,8 @@ def main() -> int:
     capture = Capture(Webcam if is_fake() else PiCamera,
                       FaceRecognizer(paths.ENCODINGS_PATH), HandDetector(), picture,
                       keep_open=not is_fake())
-    camera = CameraMqtt(Bus("camera"), capture)
+    camera = CameraMqtt(Bus("camera"), capture, Photos(paths.DATASET_DIR),
+                        paths.ENCODINGS_PATH)
     server = make_server(HOST, int(os.environ.get("CAMERA_PORT", DEFAULT_PORT)), picture)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     camera.start()

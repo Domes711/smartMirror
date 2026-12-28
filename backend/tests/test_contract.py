@@ -4,8 +4,11 @@ When a test fails, either the code drifted away, or the contract changed on
 purpose. Then change both.
 """
 
+from unittest.mock import Mock
+
 import pytest
 
+from features.camera.mqtt import CameraMqtt
 from features.data.mqtt import DataMqtt
 from features.display.fake_driver import FakeDriver
 from features.display.mqtt import DisplayMqtt
@@ -29,6 +32,7 @@ SUBSCRIPTIONS = workflows.DATA["subscriptions"]
 # here in the step that finishes it.
 FINISHED = {
     "data": DataMqtt,
+    "camera": lambda bus: CameraMqtt(bus, Mock(), Mock(), ""),
     "display": lambda bus: DisplayMqtt(bus, FakeDriver()),
     "radar": lambda bus: RadarMqtt(bus, FakeRadar()),
     "distance": lambda bus: SonarMqtt(bus, FakeSonar()),

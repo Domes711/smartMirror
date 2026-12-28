@@ -63,6 +63,15 @@ class FaceRecognizer:
                  len(set(self._profile_ids)))
 
 
+def save_faces(path: str, encodings: list, profile_ids: list[int]) -> None:
+    """Whole or not at all, the camera can be reading it right now."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    temporary = f"{path}.new"
+    with open(temporary, "wb") as f:
+        pickle.dump({"encodings": encodings, "profileIds": profile_ids}, f)
+    os.replace(temporary, path)
+
+
 def load_faces(path: str) -> tuple[list, list[int]]:
     """Learned faces and the profile of each. Nothing when there is no usable
     file, for example one from the old version, which has names in it."""

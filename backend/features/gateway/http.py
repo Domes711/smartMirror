@@ -2,6 +2,7 @@
 
     GET  /api/live                  everything known, then every change (SSE)
     GET  /api/camera/stream         the live picture, only in dev mode
+    GET  /api/photos/{photoId}      a photo
     POST /api/{feature}/{command}   send a command, get its result
 
 There are no CORS headers on purpose, and a command has to be sent as JSON.
@@ -18,10 +19,10 @@ from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlsplit
 
 from features.gateway.constants import (
-    DEFAULT_CAMERA_PORT, KEEP_ALIVE_S, MAX_BODY_SIZE, SOCKET_TIMEOUT_S, STATUS_OF_ERROR,
+    DEFAULT_CAMERA_PORT, KEEP_ALIVE_S, MAX_SKIPPED_SIZE, SOCKET_TIMEOUT_S, STATUS_OF_ERROR,
 )
 from features.gateway.mqtt import GatewayMqtt
-from features.gateway.service import is_dev_mode
+from features.gateway.service import is_dev_mode, max_body_of
 from shared.bus import BusError
 from shared.http import ThreadingHTTPServer
 
@@ -44,11 +45,16 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self) -> None:  # noqa: N802
-        match urlsplit(self.path).path:
-            case "/api/live":
+        if self._is_from_elsewhere():
+            self._error("notFound")
+            return
+        match urlsplit(self.path).path.split("/"):
+            case ["", "api", "live"]:
                 self._live()
-            case "/api/camera/stream" if is_dev_mode() and not self._is_from_elsewhere():
+            case ["", "api", "camera", "stream"] if is_dev_mode():
                 self._camera_stream()
+            case ["", "api", "photos", photo_id]:
+                self._file(lambda: self.gateway.photo(photo_id))
             case _:
                 self._error("notFound")
 
@@ -57,10 +63,10 @@ class _Handler(BaseHTTPRequestHandler):
         if len(parts) != 4 or parts[:2] != ["", "api"]:
             self._refuse_body(404, "notFound")
             return
-        payload = self._read_body()
+        feature, command = parts[2:]
+        payload = self._read_body(max_body_of(feature, command))
         if payload is None:
             return
-        feature, command = parts[2:]
         try:
             result = self.gateway.send(feature, command, payload)
         except BusError as e:
@@ -75,7 +81,7 @@ class _Handler(BaseHTTPRequestHandler):
     # ----------------------------------------------------------------------- #
     # reading
     # ----------------------------------------------------------------------- #
-    def _read_body(self) -> dict | None:
+    def _read_body(self, max_size: int) -> dict | None:
         """None when it was refused, the answer is already sent."""
         if self.headers.get_content_type() != "application/json":
             return self._refuse_body(415, "invalidInput")
@@ -83,7 +89,8 @@ class _Handler(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", ""))
         except ValueError:
             return self._refuse_body(411, "invalidInput")
-        if not 0 <= size <= MAX_BODY_SIZE:
+        if not 0 <= size <= max_size:
+            self._skip(size)
             return self._refuse_body(413, "invalidInput")
         try:
             payload = json.loads(self.rfile.read(size))
@@ -93,6 +100,13 @@ class _Handler(BaseHTTPRequestHandler):
             self._error("invalidInput")
             return None
         return payload
+
+    def _skip(self, size: int) -> None:
+        """Read a large body away. A browser that is still sending would see
+        only a broken connection, not the reason."""
+        left = size if size <= MAX_SKIPPED_SIZE else 0
+        while left > 0 and (data := self.rfile.read(min(left, 65536))):
+            left -= len(data)
 
     def _refuse_body(self, status: int, code: str) -> None:
         """The body was not read, so the connection cannot be used again."""
@@ -144,6 +158,20 @@ class _Handler(BaseHTTPRequestHandler):
         finally:
             response.close()
             camera.close()
+
+    def _file(self, load) -> None:
+        try:
+            kind, data = load()
+        except BusError as e:
+            self._error(e.code)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(data)
 
     def _live(self) -> None:
         self.close_connection = True

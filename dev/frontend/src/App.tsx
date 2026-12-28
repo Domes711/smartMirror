@@ -8,6 +8,7 @@ import { Display } from "./panels/Display";
 import { Features } from "./panels/Features";
 import { Messages } from "./panels/Messages";
 import { People } from "./panels/People";
+import { Photos } from "./panels/Photos";
 import { Profiles } from "./panels/Profiles";
 import { Sensors } from "./panels/Sensors";
 import { Settings } from "./panels/Settings";
@@ -40,6 +41,7 @@ export default function App() {
           <Display topics={topics} />
           <Audio topics={topics} />
           <Profiles topics={topics} />
+          <Photos topics={topics} />
           <Settings topics={topics} />
           <People topics={topics} changes={changes} />
           <Catalog topics={topics} changes={changes} />

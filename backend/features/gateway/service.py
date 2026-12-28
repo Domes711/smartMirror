@@ -7,7 +7,8 @@ import queue
 import threading
 
 from features.gateway.constants import (
-    ALLOWED, MAX_WAITING_MESSAGES, RECORDING_TIMEOUT_S, RESULT_TIMEOUT_S,
+    ALLOWED, MAX_BODY_SIZE, MAX_PHOTO_BODY_SIZE, MAX_WAITING_MESSAGES,
+    RECORDING_TIMEOUT_S, RESULT_TIMEOUT_S,
 )
 from shared import topics
 from shared.hardware import is_fake
@@ -86,6 +87,10 @@ def timeout_of(feature: str, command: str, payload: dict) -> float:
             return max(RESULT_TIMEOUT_S, min(payload["seconds"], 60) + RECORDING_TIMEOUT_S)
         case _:
             return RESULT_TIMEOUT_S
+
+
+def max_body_of(feature: str, command: str) -> int:
+    return MAX_PHOTO_BODY_SIZE if (feature, command) == ("camera", "photo-put") else MAX_BODY_SIZE
 
 
 def is_dev_mode() -> bool:

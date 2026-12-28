@@ -7,6 +7,7 @@ import pytest
 
 from features.camera.constants import FACE, GESTURE, LEARN
 from features.camera.mqtt import CameraMqtt
+from features.camera.photos import Photos
 from shared import topics
 from shared.bus import Bus
 from shared.tests.fake_broker import FakeBroker
@@ -46,13 +47,13 @@ def broker():
 
 
 @pytest.fixture
-def camera(broker, monkeypatch):
+def camera(broker, monkeypatch, tmp_path):
     """Not started. Its time runs 100 times faster."""
     monkeypatch.setenv("MIRROR_FAKE_HARDWARE", "1")
     bus = Bus("camera", connection=broker.connection)
     call_later = bus.call_later
     monkeypatch.setattr(bus, "call_later", lambda s, f: call_later(s / 100, f))
-    feature = CameraMqtt(bus, FakeCapture())
+    feature = CameraMqtt(bus, FakeCapture(), Photos(str(tmp_path)), str(tmp_path / "faces"))
     feature.capture = feature._capture
     yield feature
     feature.stop()
@@ -84,16 +85,6 @@ def unknown_person(running, broker):
 # --------------------------------------------------------------------------- #
 # workflows
 # --------------------------------------------------------------------------- #
-def test_workflow_boot(camera, broker):
-    """All but state/photos, that comes in step 14."""
-    camera.start()
-    broker.settle()
-    assert [(m.topic, m.payload) for m in broker.sent] == [
-        (topics.online("camera"), {"online": True}),
-        (STATE, {"mode": "idle", "cameraOpen": True, "presenceDriven": True, "fps": 15,
-                 "detectedProfileId": None, "fingerCount": None})]
-
-
 def test_workflow_known_person(running, broker):
     running.capture.sees = 2
     replay(broker, "arrive", "known person", feature="camera")

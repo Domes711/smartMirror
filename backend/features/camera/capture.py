@@ -5,12 +5,13 @@ service.py.
 """
 
 import logging
+import queue
 import threading
 import time
 
 from features.camera.constants import (
     DEFAULTS, FACE, FACE_EVERY, GESTURE, GESTURE_EVERY, IDLE, LEARN,
-    REOPEN_WAIT_S, RESOLUTIONS,
+    PHOTO_TIMEOUT_S, REOPEN_WAIT_S, RESOLUTIONS, WARM_UP_FRAMES,
 )
 from features.camera.gestures import SteadyCount
 
@@ -36,6 +37,9 @@ class Capture:
         self._mode = IDLE
         self._settings = dict(DEFAULTS)
         self._new_settings = False
+        self._photo_wanted = False
+        self._photo = queue.SimpleQueue()
+        self._photo_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True, name="capture")
 
@@ -52,6 +56,20 @@ class Capture:
     def set_settings(self, settings: dict) -> None:
         self._settings = {**DEFAULTS, **settings}
         self._new_settings = True
+
+    def take_photo(self):
+        """The next frame, without anything drawn in it. Waits for it, so not
+        from the thread of the bus. None when the camera does not work."""
+        with self._photo_lock:
+            while not self._photo.empty():      # one that came too late
+                self._photo.get()
+            self._photo_wanted = True
+            try:
+                return self._photo.get(timeout=PHOTO_TIMEOUT_S)
+            except queue.Empty:
+                return None
+            finally:
+                self._photo_wanted = False
 
     # ----------------------------------------------------------------------- #
     # on the thread of the camera
@@ -73,7 +91,8 @@ class Capture:
                 self._stop.wait(REOPEN_WAIT_S)
 
     def _is_needed(self) -> bool:
-        return self._keep_open or self._mode != IDLE or self._picture.is_watched
+        return (self._keep_open or self._mode != IDLE or self._picture.is_watched
+                or self._photo_wanted)
 
     def _size(self) -> tuple[int, int]:
         size = (self._settings["resolutionWidth"], self._settings["resolutionHeight"])
@@ -95,6 +114,10 @@ class Capture:
                     camera.apply(self._settings)
                 frame = self._turned(camera, camera.read())
                 number += 1
+                # The first pictures after opening are dark.
+                if self._photo_wanted and number > WARM_UP_FRAMES:
+                    self._photo_wanted = False
+                    self._photo.put(frame.copy())
                 boxes = self._look(frame, number, boxes, fingers)
                 if self._picture.is_watched:
                     self._picture.show(frame, boxes)

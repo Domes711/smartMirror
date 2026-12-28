@@ -125,6 +125,7 @@ Add a fake broker for tests that keeps retained messages, matches `+` in subscri
 
 ## Broker
 
+- **Large messages.** `max_packet_size 25000000`. Photos have up to 15 MB, and since version 2.1 the broker disconnects whoever sends more than 2 MB.
 - **No persistence.** `persistence false`. After a restart the features send everything again.
 - **Password.** `allow_anonymous false` and a password file. `scenes/config/set` carries passwords of modules, so nobody else may read it. Create the password in `backend/setup.sh`, store it outside the repository, and pass it to the features and to MagicMirror through the environment.
 - **WebSocket listener 9001** is removed when the app no longer needs it.
@@ -216,10 +217,12 @@ New and rewritten features have the same files and the same split as the current
 - **Two fingers** in `gesture` mode send the event and start `face` again. The hand must go down before two fingers count again.
 - **Photos** are files `dataset/{profileId}/{photoId}.jpg`. `photoId` is random and never contains the name of a person. `state/photos` is read from the disk, `createdAt` is the time of the file.
 - **Face data** use `profileId` instead of the name.
+- **A photo is saved again** in a smaller size, so nothing about the place where it was taken stays in it.
+- **Training** that finds no face ends with the error `noFace`. It runs as a separate process, so the camera works in the meantime.
 - **`photos-delete`** deletes the folder of the profile, removes the person from the face data and only then answers.
 - **Settings** from `config/set` are always used, also after a restart. Today the camera ignores the saved tolerance and resolution.
 - **`presenceDriven`** is true after start.
-- **Existing photos** need a one-time script: rename the folders from names to numbers by the names of the profiles, which the owner has created in the new database first, give every file a `photoId`, train once. Copy the folder first.
+- **Existing photos** need a one-time script: `features/camera/tools/convert_photos.py` copies the folders from names to numbers of the profiles, which the owner has created in the new database first, and gives every file a `photoId`. The old folders stay as they are. Train the profiles afterwards.
 - **The live picture** stays on HTTP at `127.0.0.1:8001/stream.mjpg` and is reachable only through the gateway in dev mode. All other HTTP routes of the camera go away.
 
 ### `mic`
