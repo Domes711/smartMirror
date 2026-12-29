@@ -93,6 +93,12 @@ def tags(module_id: int) -> list[str]:
 # --------------------------------------------------------------------------- #
 # writing
 # --------------------------------------------------------------------------- #
+def name_exists(module_name: str) -> bool:
+    """Also with other capital letters, some disks do not tell them apart."""
+    return db.one("SELECT 1 FROM module_catalog WHERE moduleName = ? COLLATE NOCASE",
+                  (module_name,)) is not None
+
+
 def create(module_name: str, source: str) -> int:
     return db.connect().execute(
         "INSERT INTO module_catalog(moduleName, source) VALUES (?, ?)",

@@ -35,6 +35,13 @@ class GatewayMqtt:
         """Type and content. Raises BusError."""
         return self._file("camera", "photo-get", {"photoId": photo_id})
 
+    def module_file(self, session_id: str, path: str) -> tuple[str, bytes]:
+        """A file of the preview in the AI workshop."""
+        if not session_id.isascii() or not session_id.isdigit():
+            raise BusError("notFound")
+        return self._file("ai_modules", "file-get", {
+            "sessionId": int(session_id), "path": path})
+
     def _file(self, feature: str, command: str, payload: dict) -> tuple[str, bytes]:
         result = self._send(feature, command, payload)
         return result["type"], base64.b64decode(result["data"])

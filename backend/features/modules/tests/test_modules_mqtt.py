@@ -248,3 +248,13 @@ def test_without_a_readme_the_description_is_empty(running, broker, data):
     ("missing.png", "notFound")])
 def test_only_pictures_from_the_folder(running, broker, file, error):
     assert send(broker, "asset-get", file=file)["error"] == error
+
+
+def test_a_change_made_by_somebody_else_is_reported_when_it_lasts(running, broker):
+    add_folder("MMM-New")
+    running.modules.watch()
+    assert len(broker.payloads(STATE)) == 1     # it can be only half of a change
+    running.modules.watch()
+    running.modules.watch()
+    broker.settle()
+    assert broker.payloads(STATE)[1:] == [{"installed": ["MMM-New", "clock"]}]

@@ -302,3 +302,26 @@ def test_the_live_picture_is_refused(request_, camera_picture, monkeypatch):
     assert request_("GET", "/api/camera/stream") == (503, {"error": "cameraOffline"})
     monkeypatch.delenv("MIRROR_FAKE_HARDWARE")
     assert request_("GET", "/api/camera/stream")[0] == 404
+
+
+# --------------------------------------------------------------------------- #
+# the preview of the AI workshop
+# --------------------------------------------------------------------------- #
+def test_a_preview_runs_without_access_to_the_gateway(port, make, broker, request_):
+    bus = make("ai_modules")
+    asked = []
+
+    def get(payload):
+        asked.append(payload)
+        return {"type": "text/html", "data": base64.b64encode(b"<p>").decode()}
+    bus.on_command("file-get", get)
+    bus.start()
+    broker.settle()
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    # What a sandboxed page sends when it loads its own script.
+    connection.request("GET", "/api/ai/3/files/a%20b/demo.html", headers={"Sec-Fetch-Site": "cross-site"})
+    response = connection.getresponse()
+    assert (response.status, response.read()) == (200, b"<p>")
+    assert response.headers["Content-Security-Policy"] == "sandbox allow-scripts"
+    assert asked == [{"sessionId": 3, "path": "a b/demo.html"}]
+    assert request_("GET", "/api/ai/x/files/demo.html")[0] == 404

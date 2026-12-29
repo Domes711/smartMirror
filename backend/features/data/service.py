@@ -597,10 +597,18 @@ def ai_session_get(session_id: int) -> dict:
             "messages": ai_sessions.messages(session_id)}
 
 
-def ai_session_create(name: str, description: str) -> int:
+def ai_session_create(name: str, description: str, module_id: int | None = None) -> int:
+    """`module_id` is the existing module it is about. Without it a new one is
+    being made, so its name must not be in the catalog: installing would
+    overwrite that module."""
     name = _filled_text(name).strip()
     _text(description)
     with db.tx():
+        if module_id is not None:
+            if _existing_module(module_id)["moduleName"] != name:
+                raise DataError("invalidInput")
+        elif catalog.name_exists(name):
+            raise DataError("nameTaken")
         if ai_sessions.name_exists(name):
             raise DataError("nameTaken")
         return ai_sessions.create(name, description)

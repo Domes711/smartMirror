@@ -246,6 +246,29 @@ function App () {
 			}
 		};
 
+		// Forget the code of a module, so that addModule loads the current one.
+		const removeModule = async (name) => {
+			const helper = nodeHelpers.find((h) => h.name === name);
+			if (!helper) return;
+			nodeHelpers = nodeHelpers.filter((h) => h !== helper);
+			// What it has started and does not stop must not reach the browser.
+			io.of(name).removeAllListeners("connection");
+			helper.sendSocketNotification = () => {};
+			helper.socketNotificationReceived = () => {};
+			const folder = fs.existsSync(helper.path) ? fs.realpathSync(helper.path) : helper.path;
+			for (const file of Object.keys(require.cache)) {
+				// Native code cannot be loaded twice.
+				if (!file.endsWith(".node") && (file.startsWith(folder + path.sep) || file.startsWith(helper.path + path.sep))) {
+					delete require.cache[file];
+				}
+			}
+			try {
+				await helper.stop();
+			} catch (error) {
+				Log.error(`Error when stopping node_helper for module ${name}:`, error.message);
+			}
+		};
+
 		const nodePromises = [];
 		for (let nodeHelper of nodeHelpers) {
 			nodeHelper.setExpressApp(app);
@@ -269,7 +292,7 @@ function App () {
 		});
 
 		// Start core profile manager (presence → layout → Face ID indicator)
-		profileManager = new ProfileManager(io, { modules: config.modules, loadModule: addModule });
+		profileManager = new ProfileManager(io, { modules: config.modules, loadModule: addModule, unloadModule: removeModule });
 		profileManager.start();
 
 		Log.log("Sockets connected & modules started ...");

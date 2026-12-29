@@ -8,6 +8,7 @@ set -e
 . "$(cd "$(dirname "$0")/../../shared" && pwd)/setup-lib.sh"
 
 echo "── ai_modules ──"
+pip_install paho-mqtt
 
 FEATURE_DIR="$(cd "$(dirname "$0")" && pwd)"
 echo "▸ Installing ai-modules.service…"
@@ -23,5 +24,8 @@ enable_unit ai-modules
 systemctl status --no-pager --lines=0 ai-modules || true
 
 echo
-echo "✓ AI module builder installed (unit: ai-modules, :8004)."
-echo "  Needs the Claude CLI logged in on the Pi: claude login"
+echo "✓ AI module builder installed (unit: ai-modules)."
+if ! claude --help 2>/dev/null | grep -q -- --restricted; then
+  echo "⚠ The workshop needs a current Claude CLI: npm install -g @anthropic-ai/claude-code"
+fi
+echo "  The Claude CLI must be logged in: run claude and type /login"

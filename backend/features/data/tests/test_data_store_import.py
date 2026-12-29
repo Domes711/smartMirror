@@ -105,9 +105,10 @@ def test_our_own_modules_are_left_alone(service, store, add_module, source):
     assert service.catalog_get(module_id)["label"] == "Naše"
 
 
-def test_a_store_module_edited_in_the_workshop_is_left_alone(service, store):
+def test_a_store_module_edited_in_the_workshop_is_left_alone(service, store, data_db):
     store({"MMM-One": META})
-    session_id = service.ai_session_create("MMM-One", "")
+    module_id = data_db.one("SELECT id FROM module_catalog WHERE moduleName = 'MMM-One'")[0]
+    session_id = service.ai_session_create("MMM-One", "", module_id)
     service.catalog_save("MMM-One", "Upravené", session_id=session_id)
     store({"MMM-One": META})
     assert detail(service, "MMM-One")["label"] == "Upravené"

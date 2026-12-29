@@ -38,7 +38,7 @@ beforeEach(() => {
 		lists.push(data);
 		if (isOpen) browser.emit("MESSAGES_DRAWN", data.map((m) => m.messageId));
 	};
-	manager = new ProfileManager(io, { modules: [], loadModule: async () => {} }, new Bus(broker.connect));
+	manager = new ProfileManager(io, { modules: [], loadModule: async () => {}, unloadModule: async () => {} }, new Bus(broker.connect));
 	broker.retained.set(TOPICS.profiles, JSON.stringify({ profiles: PROFILES }));
 	broker.retained.set(TOPICS.config, JSON.stringify({ profileId: 1, dimTimeoutS: 30 }));
 	manager.start();

@@ -7,7 +7,7 @@ import queue
 import threading
 
 from features.gateway.constants import (
-    ALLOWED, MAX_BODY_SIZE, MAX_PHOTO_BODY_SIZE, MAX_WAITING_MESSAGES,
+    AI_INSTALL_TIMEOUT_S, ALLOWED, MAX_BODY_SIZE, MAX_PHOTO_BODY_SIZE, MAX_WAITING_MESSAGES,
     RECORDING_TIMEOUT_S, RESULT_TIMEOUT_S,
 )
 from shared import topics
@@ -85,6 +85,8 @@ def timeout_of(feature: str, command: str, payload: dict) -> float:
         case "mic", "record" if isinstance(payload.get("seconds"), (int, float)):
             # A nonsense length is refused by mic at once.
             return max(RESULT_TIMEOUT_S, min(payload["seconds"], 60) + RECORDING_TIMEOUT_S)
+        case "ai_modules", "install":
+            return AI_INSTALL_TIMEOUT_S
         case _:
             return RESULT_TIMEOUT_S
 

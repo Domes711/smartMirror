@@ -30,6 +30,8 @@ class Modules:
         self._send_installed = send_installed
         self._send_progress = send_progress
         self._installing = set()
+        self._reported = None       # the last list that was sent
+        self._noticed = None        # a different one, seen once
         # Installing takes minutes and runs beside other commands.
         self._lock = threading.Lock()
 
@@ -42,7 +44,18 @@ class Modules:
     def report(self) -> None:
         # Two at once must not send an older list after a newer one.
         with self._lock:
-            self._send_installed(disk.installed())
+            self._reported = disk.installed()
+            self._send_installed(self._reported)
+
+    def watch(self) -> None:
+        """Called again and again. Reports a change when it lasts: a folder
+        that is just being replaced is missing for a moment."""
+        with self._lock:
+            now = disk.installed()
+            if now != self._reported and now == self._noticed:
+                self._reported = now
+                self._send_installed(now)
+            self._noticed = now
 
     def install(self, name: str, url: str) -> None:
         with self._lock:

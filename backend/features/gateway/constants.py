@@ -14,10 +14,12 @@ ALLOWED = {
         "message-add", "message-list", "message-delete",
         "scenes-get", "scenes-save",
         "profile-module-add", "profile-module-update", "profile-module-remove",
-        "catalog-list", "catalog-get"),
+        "catalog-list", "catalog-get",
+        "ai-session-list", "ai-session-get"),
     "display": ("active",),
     "core": ("active", "preview"),
     "modules": ("install", "uninstall", "description"),
+    "ai_modules": ("draft-create", "draft-delete", "edit-open", "message", "install"),
     "radar": ("active", "stream", "calibrate"),
     "distance": ("active", "stream"),
     "mic": ("active", "record"),
@@ -27,6 +29,7 @@ ALLOWED = {
 # Commands the gateway sends itself, for its own addresses.
 INTERNAL = {
     "camera": ("photo-get",),
+    "ai_modules": ("file-get",),
 }
 
 # What goes to /api/live. Never scenes/config/set, it contains passwords of
@@ -50,6 +53,8 @@ LIVE = (
 RESULT_TIMEOUT_S = 15
 # More than that for a recording, on top of its length.
 RECORDING_TIMEOUT_S = 10
+# Packages of a module from the AI workshop are downloaded meanwhile.
+AI_INSTALL_TIMEOUT_S = 5 * 60
 
 # --------------------------------------------------------------------------- #
 # HTTP

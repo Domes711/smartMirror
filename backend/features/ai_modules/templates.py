@@ -1,10 +1,5 @@
-"""Scaffold files for a new AI-built module: the standard MagicMirror² shape
-(modulename.js is the only file the core actually requires; node_helper.js,
-css and package.json are convention, kept so the agent always starts from
-the house structure instead of inventing one).
-
-No demo.html, no README.md here — those are not generated.
-"""
+"""Files of an empty module. It works right away, also its preview, so the agent
+only changes it."""
 
 import json
 
@@ -82,12 +77,62 @@ def package_json(name: str, description: str = "") -> str:
     }, indent=2) + "\n"
 
 
+def demo_html(name: str) -> str:
+    return f"""<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>{name}</title>
+<link rel="stylesheet" href="{name}.css">
+<style>body {{ margin: 0; padding: 24px; background: #000; color: #fff; font-family: Roboto, sans-serif; }}</style>
+</head>
+<body>
+<div id="mirror"></div>
+<script>
+// A stand-in for MagicMirror, so that the module can be seen without it.
+window.Log = console;
+window.MM = {{}};
+let mod;
+window.Module = {{
+  register(name, definition) {{
+    mod = Object.assign({{}}, definition, {{
+      name, identifier: "demo", config: Object.assign({{}}, definition.defaults),
+      sendSocketNotification() {{}}, file: (path) => path, translate: (key) => key,
+      updateDom() {{ document.getElementById("mirror").replaceChildren(mod.getDom()); }},
+    }});
+  }},
+}};
+</script>
+<script src="{name}.js"></script>
+<script>
+window.DEMO_STATES = [
+  {{ id: "normal", label: "Normal", apply(mod) {{ mod.updateDom(); }} }},
+];
+window.addEventListener("message", (ev) => {{
+  const msg = ev.data || {{}};
+  if (msg.type === "set-state" && msg.id) {{
+    const s = window.DEMO_STATES.find((x) => x.id === msg.id);
+    if (s) s.apply(mod);
+  }}
+}});
+if (window.parent !== window) {{
+  window.parent.postMessage({{ type: "states", states: window.DEMO_STATES.map(({{ id, label }}) => ({{ id, label }})) }}, "*");
+}}
+mod.start();
+window.DEMO_STATES[0].apply(mod);
+</script>
+</body>
+</html>
+"""
+
+
 def scaffold(name: str, description: str = "") -> dict:
-    """The standard 4-file MagicMirror module, so the agent always starts
-    from the house structure instead of inventing one."""
+    """File -> its text."""
     return {
         f"{name}.js": module_js(name, description),
         f"{name}.css": module_css(name),
         "node_helper.js": node_helper_js(name),
         "package.json": package_json(name, description),
+        "demo.html": demo_html(name),
+        "fields.json": "[]\n",
     }

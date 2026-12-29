@@ -8,6 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from features.ai_modules.mqtt import AiModulesMqtt
 from features.camera.mqtt import CameraMqtt
 from features.data.mqtt import DataMqtt
 from features.display.fake_driver import FakeDriver
@@ -42,6 +43,7 @@ FINISHED = {
     "mic": lambda bus: MicMqtt(bus, FakeMic()),
     "speaker": lambda bus: SpeakerMqtt(bus, FakeSpeaker()),
     "modules": ModulesMqtt,
+    "ai_modules": lambda bus: AiModulesMqtt(bus, Mock()),
     "scenes": lambda bus: ScenesMqtt(bus, Mock()),
 }
 

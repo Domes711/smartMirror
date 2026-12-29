@@ -254,7 +254,7 @@ New and rewritten features have the same files and the same split as the current
 **Where:** `backend/features/modules/`. The catalog moves to `data`, what stays is everything about the disk.
 
 - `state/install/{moduleName}` always starts with `running`, even when the installation fails right away.
-- `modules/state` lists the folders in `MagicMirror/modules/` and the built-in ones in `MagicMirror/defaultmodules/`. Send it on start and after every change.
+- `modules/state` lists the folders in `MagicMirror/modules/` and the built-in ones in `MagicMirror/defaultmodules/`. Send it on start and after every change. The folders are checked every 10 seconds, because `ai_modules` and people change them too.
 - `install` and `description` first ask `data/command/catalog-get`. Keep the current checks: a valid folder name, only `https` addresses on GitHub and GitLab, clean up after a failure.
 - `uninstall` first asks `data/command/module-uninstall`. Delete the folder only after the answer `done`, and pass a refusal on unchanged.
 - `asset-get` accepts only a plain file name from the folder with screenshots.
@@ -265,11 +265,14 @@ New and rewritten features have the same files and the same split as the current
 
 - Everything is identified by `sessionId`. The name is only used when a module is created.
 - `draft-create` adjusts the name with `normalize_name()` before the first file is written, so the folder, the files and the registered module have the same name.
-- `draft-create` refuses a name that a module in the catalog already has, with `nameTaken`. Installing would otherwise overwrite that module. No workflow says yet how `ai_modules` finds out, decide it in step 19.
+- `draft-create` refuses a name that a module in the catalog already has, with `nameTaken`. Installing would otherwise overwrite that module. `data` checks it in `ai-session-create`: without `moduleId` it is a new module and its name must be free.
 - The agent must also write the fields a module needs to be set up into `fields.json` in the working folder. Check the file on install and send it in `catalog-save`. Do not copy it to the mirror.
 - `install` runs `npm install` when the module has dependencies, copies the module, then calls `catalog-save`, then `core/command/module-reload`.
 - `description` of a conversation is never overwritten by an answer of the agent.
 - `file-get` serves only files inside the working folder of that conversation. Resolve the path and compare it, do not search for `..`.
+- A preview (`file-get`) may run in the browser of the app, so the gateway sends it with `Content-Security-Policy: sandbox allow-scripts`. It then cannot use the gateway.
+- Modules that come with MagicMirror (`defaultmodules/`) cannot be edited, `edit-open` ends with `invalidInput`. The mirror would not load the copy.
+- The agent runs with `claude --restricted`: no commands, and files only in its folder.
 - The setup chat stays in memory and may only read files.
 - **Every answer of the agent ends** with exactly one `{"type":"done"}` or `{"type":"error","error":"failed"}` on the same stream, in the workshop and in the setup chat. In the workshop `done` comes after the answer is saved.
 
@@ -287,7 +290,7 @@ New and rewritten features have the same files and the same split as the current
 - **The active scene** is checked every 10 seconds, so it also changes while nobody moves.
 - **`command/message`:** the confirmation must mean that the person could see it. Pass the message to the browser over the socket, let the browser answer after the message is drawn, and only then send the result `done`. If the shown profile is not the one in the command, the state is not `user`, or the browser does not answer within 5 seconds, send `notShown`. Hide the message after `remainingS`, on `message-hide` and when the profile changes. During dimming it stays. The mirror draws it itself, as a text in the middle with darker modules around, so it needs no module.
 - **`module-load`** is today's hot load under a new name.
-- **`module-reload`** has to drop the old module from Node's cache, stop and start its helper and reload the page.
+- **`module-reload`** has to drop the old module from Node's cache, stop and start its helper and reload the page. The helper of a module that disappeared from the files is stopped the same way, so a module installed again does not run its old code.
 - The temporary settings, such as `dim_timeout_s` from `display/config`, are replaced by `core/config/set`.
 
 ### `gateway`

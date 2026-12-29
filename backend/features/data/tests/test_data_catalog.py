@@ -234,7 +234,7 @@ def test_an_edited_store_module_keeps_its_name_address_and_author(service, add_m
 def test_sending_only_the_conversation_connects_it_and_changes_nothing_else(
         service, refused, add_module, data_db):
     module_id = add_module("MMM-Mail", "community", labelCs="Pošta")
-    session_id = service.ai_session_create("MMM-Mail", "")
+    session_id = service.ai_session_create("MMM-Mail", "", module_id)
     before = dict(data_db.one("SELECT * FROM module_catalog"))
     assert service.catalog_save("MMM-Mail", session_id=session_id) == module_id
     assert dict(data_db.one("SELECT * FROM module_catalog")) == {

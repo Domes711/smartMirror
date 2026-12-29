@@ -588,7 +588,7 @@ How `scenes-save` works:
 |---|---|---|---|
 | `ai-session-list` | none | Lists conversations without messages. | `sessions` |
 | `ai-session-get` | `sessionId` | One conversation with its messages, oldest first. | `session` |
-| `ai-session-create` | `name`, `description` | Creates a conversation with `status` `draft`. | `sessionId` |
+| `ai-session-create` | `name`, `description`, `moduleId` | Creates a conversation with `status` `draft`. `moduleId` is sent only when an existing module is opened for editing. Without it the name must not be in the catalog, otherwise `nameTaken`. | `sessionId` |
 | `ai-session-update` | `sessionId`, `status`, `claudeSessionId` | Changes only what was sent. | nothing |
 | `ai-session-delete` | `sessionId` | Deletes it with its messages. The module stays in the catalog. | nothing |
 | `ai-message-add` | `sessionId`, `role`, `text` | Adds a message. | nothing |
@@ -599,7 +599,7 @@ How `scenes-save` works:
 |---|---|
 | `invalidInput` | A value is missing, has a wrong type or is not allowed. |
 | `notFound` | The id does not exist or belongs to another profile. |
-| `nameTaken` | The profile or conversation name already exists. |
+| `nameTaken` | The profile or conversation name already exists, or a new module would have the name of a module from the catalog. |
 | `defaultProfile` | Somebody tried to delete the default profile. |
 | `cameraOffline` | The photos of a profile cannot be deleted now. Used by the MQTT task. |
 | `moduleNotInstalled` | Somebody tried to add a module that is not installed. |

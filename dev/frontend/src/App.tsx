@@ -14,12 +14,13 @@ import { Placement } from "./panels/Placement";
 import { Profiles } from "./panels/Profiles";
 import { Sensors } from "./panels/Sensors";
 import { Settings } from "./panels/Settings";
+import { Workshop } from "./panels/Workshop";
 
 // What the panels below need. The page updates itself, features do not.
-const NEEDED = ["data", "radar", "distance", "presence", "display", "camera", "mic", "speaker", "scenes", "modules", "core"];
+const NEEDED = ["data", "radar", "distance", "presence", "display", "camera", "mic", "speaker", "scenes", "modules", "ai_modules", "core"];
 
 export default function App() {
-  const { connected, topics, changes, log } = useLive();
+  const { connected, topics, changes, log, onEvent } = useLive();
   const missing = NEEDED.filter((name) => !isOnline(topics, name));
   return (
     <main>
@@ -49,6 +50,7 @@ export default function App() {
           <Settings topics={topics} />
           <People topics={topics} changes={changes} />
           <Catalog topics={topics} changes={changes} />
+          <Workshop topics={topics} changes={changes} onEvent={onEvent} />
         </div>
         <Messages log={log} />
       </div>

@@ -1,5 +1,5 @@
 // Everything the page knows about the gateway: the live data and commands.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Payload = Record<string, unknown>;
 export type Topics = Record<string, Payload>;
@@ -19,7 +19,11 @@ export interface Live {
   /** How many times data said that something changed, for loading it again. */
   changes: Record<string, number>;
   log: LogEntry[];
+  /** Every message, also those too fast for the log. Returns how to stop. */
+  onEvent: (listener: Listener) => () => void;
 }
+
+type Listener = (message: Pick<LogEntry, "topic" | "payload">) => void;
 
 export interface Profile {
   profileId: number;
@@ -47,7 +51,12 @@ export const profilesOf = (topics: Topics) =>
   (topics["smartmirror/data/state/profiles"]?.profiles ?? []) as Profile[];
 
 export function useLive(): Live {
-  const [live, setLive] = useState<Live>({ connected: false, topics: {}, changes: {}, log: [] });
+  const listeners = useRef(new Set<Listener>());
+  const onEvent = useCallback((listener: Listener) => {
+    listeners.current.add(listener);
+    return () => { listeners.current.delete(listener); };
+  }, []);
+  const [live, setLive] = useState<Omit<Live, "onEvent">>({ connected: false, topics: {}, changes: {}, log: [] });
 
   useEffect(() => {
     let source: EventSource;
@@ -62,6 +71,7 @@ export function useLive(): Live {
       });
       source.addEventListener("message", (event) => {
         const { topic, payload } = JSON.parse(event.data);
+        listeners.current.forEach((listener) => listener({ topic, payload }));
         const entry = { id: nextId++, time: new Date().toLocaleTimeString("cs"), topic, payload };
         setLive((l) => ({
           connected: true,
@@ -86,7 +96,7 @@ export function useLive(): Live {
     };
   }, []);
 
-  return live;
+  return { ...live, onEvent };
 }
 
 export async function send(feature: string, command: string, payload: Payload): Promise<Result> {

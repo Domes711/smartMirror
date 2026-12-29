@@ -63,3 +63,12 @@ def test_an_unknown_conversation_is_refused(service, refused):
     refused("notFound", service.ai_session_update, 99, status="draft")
     refused("notFound", service.ai_session_delete, 99)
     refused("notFound", service.ai_message_add, 99, "user", "Hello")
+
+
+def test_a_new_module_cannot_have_a_name_from_the_catalog(service, refused):
+    module_id = service.catalog_save("MMM-Taken", "x")
+    refused("nameTaken", service.ai_session_create, "MMM-Taken", "")
+    refused("nameTaken", service.ai_session_create, "mmm-taken", "")
+    refused("notFound", service.ai_session_create, "MMM-Taken", "", 999)
+    refused("invalidInput", service.ai_session_create, "MMM-Another", "", module_id)
+    assert service.ai_session_create("MMM-Taken", "", module_id)

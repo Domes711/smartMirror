@@ -76,7 +76,8 @@ def test_a_change_of_the_list_reaches_the_database_and_keeps_the_ids(
 
 def test_a_shipped_module_edited_in_the_workshop_keeps_the_edits(seed, rules, data_db):
     seed.run()
-    session_id = rules.ai_session_create("clock", "")
+    clock = data_db.one("SELECT id FROM module_catalog WHERE moduleName = 'clock'")[0]
+    session_id = rules.ai_session_create("clock", "", clock)
     rules.catalog_save("clock", "Moje hodiny", session_id=session_id,
                        fields=[{"key": "color"}])
     seed.run()

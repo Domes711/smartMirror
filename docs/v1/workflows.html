@@ -747,7 +747,7 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0 2px;font-size:15px}
 {"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/catalog-get","to":["data"],"data":{"requestId":"i1","moduleId":42}}]},
 {"type":"work","feature":"data","title":"Loads the module","tables":["module_catalog"]},
 {"type":"message","from":"data","note":"It has no conversation yet.","messages":[{"topic":"smartmirror/data/result/catalog-get","to":["ai_modules"],"data":{"requestId":"i1","status":"done","moduleId":42,"moduleName":"MMM-Mail","installed":true,"sessionId":null}}]},
-{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-create","to":["data"],"data":{"requestId":"i2","name":"MMM-Mail","description":"…"}}]},
+{"type":"message","from":"ai_modules","messages":[{"topic":"smartmirror/data/command/ai-session-create","to":["data"],"data":{"requestId":"i2","name":"MMM-Mail","description":"…","moduleId":42}}]},
 {"type":"work","feature":"data","title":"Creates the conversation","tables":["ai_module_sessions"]},
 {"type":"message","from":"data","messages":[{"topic":"smartmirror/data/result/ai-session-create","to":["ai_modules"],"data":{"requestId":"i2","status":"done","sessionId":3}}]},
 {"type":"message","from":"ai_modules","note":"Next time the same conversation is found this way.","messages":[{"topic":"smartmirror/data/command/catalog-save","to":["data"],"data":{"requestId":"i3","moduleName":"MMM-Mail","sessionId":3}}]},

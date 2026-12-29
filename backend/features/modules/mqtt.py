@@ -5,6 +5,7 @@ Commands come with the number of a module, its name and address are known by
 has its own thread.
 """
 
+from features.modules.constants import WATCH_S
 from features.modules.service import Modules, ModulesError
 from shared.bus import Bus, BusError
 
@@ -24,6 +25,13 @@ class ModulesMqtt:
     def start(self) -> None:
         self.modules.start()
         self.bus.start()
+        self.bus.call_later(WATCH_S, self._watch)
+
+    def _watch(self) -> None:
+        try:
+            self.modules.watch()
+        finally:
+            self.bus.call_later(WATCH_S, self._watch)
 
     def _command(self, name: str, handler) -> None:
         def run(payload: dict):

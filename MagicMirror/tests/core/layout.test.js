@@ -63,7 +63,7 @@ beforeEach(() => {
 		if (name === "broken") throw new Error("secret");
 		loaded.push(name);
 	};
-	manager = new ProfileManager(io, { modules: running, loadModule }, new Bus(broker.connect));
+	manager = new ProfileManager(io, { modules: running, loadModule, unloadModule: async (name) => loaded.push(`-${name}`) }, new Bus(broker.connect));
 	broker.retained.set(TOPICS.profiles, JSON.stringify({ profiles: PROFILES }));
 	manager.start();
 	broker.open();
@@ -190,6 +190,26 @@ test("wrong modules are refused", async () => {
 		assert.equal(answer.error, "invalidInput", JSON.stringify(wrong));
 	}
 	assert.deepEqual(loaded, []);
+});
+
+test("a new version is loaded and the page opened again", async () => {
+	const reload = async (moduleName) => {
+		broker.publish("smartmirror/core/command/module-reload", { requestId: `r${++version}`, moduleName });
+		await settle();
+		return broker.payloads("smartmirror/core/result/module-reload").at(-1);
+	};
+	assert.equal((await reload("MMM-Mail")).status, "done");
+	assert.deepEqual([loaded, events()], [["-MMM-Mail", "MMM-Mail"], ["RELOAD"]]);
+	loaded.length = shown.length = 0;
+	assert.equal((await reload("MMM-Nobody-Has")).status, "done");
+	assert.deepEqual([loaded, events()], [["-MMM-Nobody-Has"], []]);
+	assert.equal((await reload("../x")).error, "invalidInput");
+});
+
+test("a module nobody has any more is unloaded", () => {
+	write(PAGES, [aModule(1), aModule(3)]);
+	ready();
+	assert.deepEqual(loaded, ["-MMM-Mail"]);
 });
 
 // --- preview -------------------------------------------------------------------

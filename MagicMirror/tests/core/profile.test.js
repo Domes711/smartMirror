@@ -30,7 +30,7 @@ beforeEach(() => {
 	io.emit = (event, data) => shown.push({ event, ...data });
 	modules = [];
 	loadModule = async () => {};
-	manager = new ProfileManager(io, { modules, loadModule: (name) => loadModule(name) }, new Bus(broker.connect));
+	manager = new ProfileManager(io, { modules, loadModule: (name) => loadModule(name), unloadModule: async () => {}, unloadModule: async () => {} }, new Bus(broker.connect));
 	broker.retained.set(TOPICS.profiles, JSON.stringify({ profiles: PROFILES }));
 	broker.retained.set(TOPICS.config, JSON.stringify({ profileId: 1, dimTimeoutS: 30 }));
 });

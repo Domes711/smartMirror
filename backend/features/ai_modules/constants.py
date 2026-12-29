@@ -1,39 +1,27 @@
-"""All constants for the ai_modules feature: MQTT topics plus the one fixed
-filename every working copy carries. No logic — just names and values.
-"""
+"""Fixed values of the `ai_modules` feature. No logic. Topics are in
+shared/topics.py."""
 
-BASE = "smartmirror/ai_modules"
+import os
+import re
 
-# Flat topics, no extra "rpc"-style segment — the feature prefix already
-# says who owns them.
-STATUS = f"{BASE}/status"                 # in: {} -> {claudeCli, model}
-LIST = f"{BASE}/list"                     # in: {} -> {drafts: [...]}
-DRAFT_CREATE = f"{BASE}/draft/create"     # in: {"name","description"} -> {ok, name, sessionId}
-EDIT_OPEN = f"{BASE}/edit/open"           # in: {"name"} -> {ok, name, sessionId}
-MESSAGE = f"{BASE}/message"               # in: {"name","scope","message"} -> {ok}
-SESSION = f"{BASE}/session"               # in: {"name","scope"} -> session state
-INSTALL = f"{BASE}/install"               # in: {"name","scope","overwrite"} -> {ok, installedTo}
+MODEL = os.environ.get("MODULE_AI_MODEL") or "claude-opus-4-8"
+WORKSHOP_TOOLS = "Read,Write,Edit,Glob,Grep,WebFetch,WebSearch"
+# People write passwords into the setup chat, so nothing there can send them
+# to the internet.
+SETUP_TOOLS = "Read,Glob,Grep"
+AGENT_TIMEOUT_S = 20 * 60
 
-# Setup chat: configure a new instance of an already-installed module by
-# talking to the agent instead of filling a form. Not a draft — nothing is
-# written to disk; the agent only reads the module and proposes config
-# values, streamed back as a {"type":"config"} event on
-# stream_topic(CONFIG_SCOPE, chatId).
-CONFIG_START = f"{BASE}/config/start"     # in: {"chatId","module":{type,module,label,fields}} -> {ok}
-CONFIG_MESSAGE = f"{BASE}/config/message" # in: {"chatId","message"} -> {ok}
-CONFIG_END = f"{BASE}/config/end"         # in: {"chatId"} -> {ok}
-CONFIG_SCOPE = "config"
+MODULE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
+CHAT_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+# Abandoned setup chats are forgotten, the oldest first.
+MAX_SETUP_CHATS = 20
 
-# The agent's live token stream. One topic per session; payloads are the
-# event objects the SSE stream used to carry ({type:"text"|"tool"|...}).
-#   smartmirror/ai_modules/stream/<scope>/<name>
-STREAM = f"{BASE}/stream"
-STREAM_WILDCARD = f"{STREAM}/#"
+# Settings the app asks for. Goes into the catalog, not to the mirror.
+FIELDS_FILE = "fields.json"
+# What the mirror does not need.
+NOT_PUBLISHED = (FIELDS_FILE, "node_modules", ".git", ".claude")
+# In the folder with modules. Hidden, so the mirror and the feature `modules`
+# skip them.
+NEW_VERSION, OLD_VERSION = ".updating-", ".replaced-"
 
-
-def stream_topic(scope: str, name: str) -> str:
-    """Per-session agent event topic."""
-    return f"{STREAM}/{scope}/{name}"
-
-
-SERVICE_NAME = "ai-modules"
+MAX_FILE_SIZE = 10 * 1024 * 1024

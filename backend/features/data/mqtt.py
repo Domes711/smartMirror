@@ -98,7 +98,7 @@ class DataMqtt:
         add("ai-session-list", lambda _p: {"sessions": s.ai_session_list()})
         add("ai-session-get", lambda p: {"session": s.ai_session_get(p.get("sessionId"))})
         add("ai-session-create", lambda p: {"sessionId": s.ai_session_create(
-            p.get("name"), p.get("description"))}, after=ai_changed)
+            p.get("name"), p.get("description"), p.get("moduleId"))}, after=ai_changed)
         add("ai-session-update", lambda p: s.ai_session_update(
             p.get("sessionId"), p.get("status"), p.get("claudeSessionId")),
             after=ai_changed)

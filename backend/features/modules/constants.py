@@ -13,6 +13,9 @@ NOT_MODULES = ("default", "node_modules")
 # Being installed or deleted. The mirror and the list skip hidden folders.
 INSTALLING, REMOVING = ".installing-", ".removing-"
 
+# Folders are changed also by the AI workshop and by hand.
+WATCH_S = 10
+
 README_NAMES = ("README.md", "readme.md", "Readme.md")
 MAX_README_SIZE = 1024 * 1024
 # Shorter than the gateway waits, so an empty text arrives and not an error.

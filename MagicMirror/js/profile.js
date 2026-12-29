@@ -34,16 +34,19 @@ class ProfileManager {
 	 * @param {object} core
 	 * @param {object[]} core.modules the modules of the running mirror
 	 * @param {Function} core.loadModule async (name), starts its node_helper or throws
+	 * @param {Function} core.unloadModule async (name), stops it and forgets its code
 	 * @param {Bus} bus replaced in tests
 	 */
-	constructor (io, { modules, loadModule }, bus = new Bus()) {
+	constructor (io, { modules, loadModule, unloadModule }, bus = new Bus()) {
 		this.io = io;
 		this.bus = bus;
 		this.layout = new Layout(modules);
 		this.state = new ProfileState(() => this._changed());
 		this.messages = new Messages((list) => this.io.emit("MESSAGES", list));
 		this._messagesFor = null;	// profileId
+		this._modules = modules;
 		this._loadModule = loadModule;
+		this._unloadModule = unloadModule;
 		this._layoutVersion = null;
 		this._preview = null;	// what the browser shows instead of the scene
 		this._previewTimer = null;
@@ -60,6 +63,7 @@ class ProfileManager {
 		bus.onCommand("preview", (payload) => this._setPreview(payload));
 		bus.onCommand("message", (payload) => this._showMessage(payload));
 		bus.onCommand("message-hide", ({ messageId }) => this.messages.hide(messageId));
+		bus.onCommand("module-reload", (payload) => this._reloadModule(payload));
 		bus.onCommand("module-load", (payload) => this._addModule(payload));
 	}
 
@@ -146,9 +150,29 @@ class ProfileManager {
 		if (version === this._layoutVersion) return;
 		this._layoutVersion = version;
 		Log.info(`[Profile] layout ${version}`);
+		const before = this._moduleNames();
 		// After RELOAD the browser connects again and gets everything.
 		if (this.layout.load()) this.io.emit("RELOAD");
 		else this._showInBrowser();
+		// The folder may be deleted or replaced now.
+		const now = this._moduleNames();
+		for (const name of before) if (!now.has(name)) this._unloadModule(name);
+	}
+
+	_moduleNames () {
+		return new Set(this._modules.map((m) => m.module));
+	}
+
+	/** A new version of the module is on the disk. */
+	async _reloadModule ({ moduleName }) {
+		if (typeof moduleName !== "string" || !MODULE_NAME.test(moduleName)) throw new BusError("invalidInput");
+		await this._unloadModule(moduleName);
+		if (!this._moduleNames().has(moduleName)) return;	// loaded when somebody adds it
+		try {
+			await this._loadModule(moduleName);
+		} finally {
+			this.io.emit("RELOAD");
+		}
 	}
 
 	/** Without a restart. When it fails, `scenes` restarts the mirror. */

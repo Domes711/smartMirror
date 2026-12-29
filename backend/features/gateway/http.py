@@ -3,6 +3,7 @@
     GET  /api/live                  everything known, then every change (SSE)
     GET  /api/camera/stream         the live picture, only in dev mode
     GET  /api/photos/{photoId}      a photo
+    GET  /api/ai/{sessionId}/files/{path}   the preview of a module
     POST /api/{feature}/{command}   send a command, get its result
 
 There are no CORS headers on purpose, and a command has to be sent as JSON.
@@ -16,7 +17,7 @@ import logging
 import os
 import queue
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from features.gateway.constants import (
     DEFAULT_CAMERA_PORT, KEEP_ALIVE_S, MAX_SKIPPED_SIZE, SOCKET_TIMEOUT_S, STATUS_OF_ERROR,
@@ -45,10 +46,18 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self) -> None:  # noqa: N802
+        parts = urlsplit(self.path).path.split("/")
+        if parts[:3] == ["", "api", "ai"] and parts[4:5] == ["files"]:
+            # Written by the agent, so it runs without access to this gateway.
+            # For the browser it is then another website, also when it loads
+            # its own files.
+            self._file(lambda: self.gateway.module_file(parts[3], unquote("/".join(parts[5:]))),
+                       {"Content-Security-Policy": "sandbox allow-scripts"})
+            return
         if self._is_from_elsewhere():
             self._error("notFound")
             return
-        match urlsplit(self.path).path.split("/"):
+        match parts:
             case ["", "api", "live"]:
                 self._live()
             case ["", "api", "camera", "stream"] if is_dev_mode():
@@ -159,7 +168,7 @@ class _Handler(BaseHTTPRequestHandler):
             response.close()
             camera.close()
 
-    def _file(self, load) -> None:
+    def _file(self, load, headers: dict | None = None) -> None:
         try:
             kind, data = load()
         except BusError as e:
@@ -170,6 +179,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)
 
