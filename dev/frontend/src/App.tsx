@@ -16,7 +16,7 @@ import { Sensors } from "./panels/Sensors";
 import { Settings } from "./panels/Settings";
 
 // What the panels below need. The page updates itself, features do not.
-const NEEDED = ["data", "radar", "distance", "presence", "display", "camera", "mic", "speaker", "scenes", "core"];
+const NEEDED = ["data", "radar", "distance", "presence", "display", "camera", "mic", "speaker", "scenes", "modules", "core"];
 
 export default function App() {
   const { connected, topics, changes, log } = useLive();

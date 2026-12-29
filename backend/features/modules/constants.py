@@ -1,31 +1,23 @@
-"""All constants for the modules feature (the module store): MQTT topics and
-the one fixed value `catalog.py` hardcodes. No logic — just names and values.
+"""Fixed values of the `modules` feature. No logic. Topics are in
+shared/topics.py."""
 
-The AI module builder has its own topics now, under
-features/ai_modules/constants.py.
-"""
+import re
 
-# Dirs under MagicMirror/modules/ that are not third-party modules.
-NON_MODULE_DIRS = {"default", "node_modules", ".git"}
+# The name is the name of the folder. Not only MMM-*, the store has others too.
+MODULE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
+# Addresses come from the catalog. Nothing else is downloaded.
+REPO_URL = re.compile(r"https://(github|gitlab)\.com/[\w.-]+(/[\w.-]+)+/?", re.ASCII)
 
-# --------------------------------------------------------------------------- #
-# MQTT topics
-# --------------------------------------------------------------------------- #
-INSTALL_STARTED = "smartmirror/modules/install/started"
-INSTALLED = "smartmirror/modules/install/done"
-INSTALL_FAILED = "smartmirror/modules/install/failed"
-UNINSTALLED = "smartmirror/modules/uninstalled"
+# Folders in modules/ that are not modules.
+NOT_MODULES = ("default", "node_modules")
+# Being installed or deleted. The mirror and the list skip hidden folders.
+INSTALLING, REMOVING = ".installing-", ".removing-"
 
-# Install progress, pushed as it changes instead of polled. Retained per
-# module type so a reconnecting app sees the current phase immediately.
-INSTALL_PROGRESS = "smartmirror/modules/install/progress"   # out: {type,phase,percent,…}
+README_NAMES = ("README.md", "readme.md", "Readme.md")
+MAX_README_SIZE = 1024 * 1024
+# Shorter than the gateway waits, so an empty text arrives and not an error.
+README_TIMEOUT_S = 3
 
-# ---- store RPC ----------------------------------------------------------- #
-RPC = "smartmirror/modules/rpc"
-RPC_CATALOG = f"{RPC}/catalog"              # in: {} → {community, own, error}
-RPC_README = f"{RPC}/readme"                # in: {"id","url"} → {markdown,baseUrl}
-RPC_INSTALL = f"{RPC}/install"              # in: {"id"} → {ok,started,name}
-RPC_INSTALL_STATUS = f"{RPC}/install/status"  # in: {"id"} → {phase,percent,done,…}
-RPC_UNINSTALL = f"{RPC}/uninstall"          # in: {"name"} → {ok,removed}
-
-SERVICE_NAME = "modules"
+ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_. -]*\.(png|jpg|jpeg|gif|webp)")
+ASSET_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+               "gif": "image/gif", "webp": "image/webp"}

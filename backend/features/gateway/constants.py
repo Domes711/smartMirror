@@ -17,6 +17,7 @@ ALLOWED = {
         "catalog-list", "catalog-get"),
     "display": ("active",),
     "core": ("active", "preview"),
+    "modules": ("install", "uninstall", "description"),
     "radar": ("active", "stream", "calibrate"),
     "distance": ("active", "stream"),
     "mic": ("active", "record"),

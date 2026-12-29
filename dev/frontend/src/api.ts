@@ -28,7 +28,8 @@ export interface Profile {
   createdAt: string;
 }
 
-export type Result = { ok: true; data: Payload } | { ok: false; error: string };
+/** Some errors say more, for example who uses a module. */
+export type Result = { ok: true; data: Payload } | { ok: false; error: string; profileIds?: unknown };
 
 const MAX_LOG = 300;
 const RETRY_MS = 1500;
@@ -96,7 +97,7 @@ export async function send(feature: string, command: string, payload: Payload): 
       body: JSON.stringify(payload),
     });
     const data = await response.json();
-    return response.ok ? { ok: true, data } : { ok: false, error: data.error };
+    return response.ok ? { ok: true, data } : { ok: false, ...data };
   } catch {
     return { ok: false, error: "gateway neodpovídá" };
   }

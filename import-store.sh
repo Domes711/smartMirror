@@ -26,5 +26,5 @@ fi
 
 printf '\033[1;36m▸ Importing the module store (MMM-store)…\033[0m\n'
 cd "$REPO/backend"
-"$PY" -m features.modules.store_import "$@"
+"$PY" -m features.data.store_import "$@"
 printf '\033[1;32m  ✓ Done — the store screen reads the new catalog right away.\033[0m\n'

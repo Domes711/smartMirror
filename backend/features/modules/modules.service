@@ -2,7 +2,7 @@
 # result to /etc/systemd/system/modules.service. Edit this file, not the
 # generator, when the unit shape needs to change.
 [Unit]
-Description=Smart Mirror Modules API (store)
+Description=Smart Mirror Modules
 Documentation=https://github.com/Domes711/smartMirror
 After=network.target mosquitto.service
 Wants=mosquitto.service

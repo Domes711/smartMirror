@@ -19,7 +19,7 @@ HASHED_FILE="$VAR_DIR/mosquitto.passwd"
 VENV_DIR="$PWD/dev/.venv"
 
 # Finished features, added step by step.
-FEATURES=(data radar distance presence display camera mic speaker scenes gateway)
+FEATURES=(data radar distance presence display camera mic speaker scenes modules gateway)
 
 ensure_password() {
   if [ -s "$PASSWORD_FILE" ] && [ -s "$HASHED_FILE" ]; then return; fi

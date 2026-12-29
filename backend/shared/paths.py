@@ -54,6 +54,7 @@ def _resolve(name: str):
         # MagicMirror
         "MAGICMIRROR_DIR": mm,
         "MM_MODULES_DIR": os.path.join(mm, "modules"),
+        "MM_DEFAULT_MODULES_DIR": os.path.join(mm, "defaultmodules"),
         "PAGES_PATH": os.path.join(mm, "config", "pages.js"),
         # Generated module instances, require()d by js/utils.js. The DB is the
         # source of truth; this file is how the core reads it without needing

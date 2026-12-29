@@ -16,6 +16,7 @@ from features.distance.fake_driver import FakeSonar
 from features.distance.mqtt import SonarMqtt
 from features.mic.fake_driver import FakeMic
 from features.mic.mqtt import MicMqtt
+from features.modules.mqtt import ModulesMqtt
 from features.presence.mqtt import PresenceMqtt
 from features.radar.fake_driver import FakeRadar
 from features.radar.mqtt import RadarMqtt
@@ -40,6 +41,7 @@ FINISHED = {
     "presence": PresenceMqtt,
     "mic": lambda bus: MicMqtt(bus, FakeMic()),
     "speaker": lambda bus: SpeakerMqtt(bus, FakeSpeaker()),
+    "modules": ModulesMqtt,
     "scenes": lambda bus: ScenesMqtt(bus, Mock()),
 }
 

@@ -162,7 +162,10 @@ def pm2_restart(app: str = None) -> dict:
 def git_clone(url: str, dest: str, timeout: int = 300) -> tuple:
     res = subprocess.run(["git", "clone", "--depth", "1", url, dest],
                          capture_output=True, text=True, timeout=timeout,
-                         stdin=subprocess.DEVNULL)
+                         stdin=subprocess.DEVNULL,
+                         # A private or missing repository is an error, not a
+                         # question for a password nobody would answer.
+                         env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     return res.returncode, ((res.stdout or "") + (res.stderr or ""))
 
 

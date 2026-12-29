@@ -465,3 +465,14 @@ button.chosen {
 button.chosen .note {
   color: var(--ink-2);
 }
+.readme {
+  max-height: 260px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--paper-3);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+}
