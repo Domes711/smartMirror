@@ -393,3 +393,46 @@
     0%, 100% { border-color: rgba(255, 195, 77, 0.45); }
     50% { border-color: rgba(255, 195, 77, 0.9); }
 }
+
+/* Messages for people — a text in the middle of the mirror, above modules */
+#mm-messages {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6em;
+    padding: 0 8vw;
+    pointer-events: none;
+    font-family: "Roboto", "Helvetica Neue", sans-serif;
+    font-size: clamp(32px, 6vmin, 96px);
+    font-weight: 300;
+    line-height: 1.25;
+    color: #fff;
+}
+
+.mm-message {
+    max-width: 100%;
+    text-align: center;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    animation: mm-message-in 0.6s ease;
+}
+
+.mm-message.long { font-size: 0.6em; }
+
+.mm-message.leaving { animation: mm-message-in 0.6s ease reverse forwards; }
+
+@keyframes mm-message-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.region { transition: opacity 0.6s ease; }
+
+.mm-has-message .region { opacity: 0.25; }
+
+/* Some places are inside another one, they would be darker twice. */
+.mm-has-message .region .region { opacity: 1; }

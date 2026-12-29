@@ -1,19 +1,23 @@
 /**
- * ProfileManager: connects who is at the mirror (profile_state.js) and what is
- * shown (layout.js) with the other features (bus.js) and with the browser
- * (socket.io, main.js).
+ * ProfileManager: connects who is at the mirror (profile_state.js), what is
+ * shown (layout.js) and messages for people (messages.js) with the other
+ * features (bus.js) and with the browser (socket.io, main.js).
  *
  * To the browser:
  *   PROFILE_STATE { mode, profileId, name, isKnown, layout }
  *   PROFILE_PREVIEW { layout, scene }    a scene that is being edited
  *   MODULE_HOT_LOAD { moduleName, moduleId, moduleConfig }
  *   RELOAD                               open the page again
+ *   MESSAGES [{ messageId, text }]       for the person at the mirror
+ * From the browser:
+ *   MESSAGES_DRAWN [messageId]           these are really on the mirror
  * A layout is a list of { id, position }.
  */
 
 const Log = require("logger");
 const { Bus, BusError, TOPICS } = require("./bus");
 const { Layout } = require("./layout");
+const { Messages } = require("./messages");
 const { ProfileState } = require("./profile_state");
 
 // The editor sends the preview after every change. When it disappears without
@@ -37,6 +41,8 @@ class ProfileManager {
 		this.bus = bus;
 		this.layout = new Layout(modules);
 		this.state = new ProfileState(() => this._changed());
+		this.messages = new Messages((list) => this.io.emit("MESSAGES", list));
+		this._messagesFor = null;	// profileId
 		this._loadModule = loadModule;
 		this._layoutVersion = null;
 		this._preview = null;	// what the browser shows instead of the scene
@@ -52,6 +58,8 @@ class ProfileManager {
 			this.state.setActive(active);
 		});
 		bus.onCommand("preview", (payload) => this._setPreview(payload));
+		bus.onCommand("message", (payload) => this._showMessage(payload));
+		bus.onCommand("message-hide", ({ messageId }) => this.messages.hide(messageId));
 		bus.onCommand("module-load", (payload) => this._addModule(payload));
 	}
 
@@ -60,19 +68,27 @@ class ProfileManager {
 		this._report();
 		this.bus.start();
 		// The page was opened again, or the mirror was restarted under it.
-		this.io.on("connection", () => this._showInBrowser());
+		this.io.on("connection", (socket) => {
+			socket.on("MESSAGES_DRAWN", (messageIds) => this.messages.drawn(messageIds));
+			this._showInBrowser();
+			this.io.emit("MESSAGES", this.messages.list());
+		});
 		this._sceneTimer = setInterval(() => this._checkScene(), SCENE_CHECK_S * 1000);
 	}
 
 	stop () {
 		clearInterval(this._sceneTimer);
 		clearTimeout(this._previewTimer);
+		this.messages.stop();
 		this.state.stop();
 		this.bus.stop();
 	}
 
 	_changed () {
 		Log.info(`[Profile] ${this.state.mode}, profile ${this.state.profileId}`);
+		// During dimming the person can still come back, the message stays.
+		if (this.state.profileId !== this._messagesFor) this.messages.hideAll();
+		else if (this.state.mode !== "user") this.messages.hideNotDrawn();
 		this._report();
 		this._showInBrowser();
 	}
@@ -111,6 +127,16 @@ class ProfileManager {
 
 	_checkScene () {
 		if (!this._preview && JSON.stringify(this._places()) !== this._shownPlaces) this._showInBrowser();
+	}
+
+	/** The result is sent when the person could really see it. */
+	async _showMessage ({ messageId, profileId, message, remainingS }) {
+		if (!Number.isInteger(messageId) || typeof message !== "string" || !message || !(remainingS > 0)) {
+			throw new BusError("invalidInput");
+		}
+		if (this.state.mode !== "user" || this.state.profileId !== profileId) throw new BusError("notShown");
+		this._messagesFor = profileId;
+		await this.messages.show(messageId, message, remainingS);
 	}
 
 	// --- scenes ------------------------------------------------------------------

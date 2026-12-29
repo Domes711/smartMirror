@@ -220,8 +220,8 @@ test("a forgotten preview ends by itself, every change starts the time again", (
 test("the preview stays when somebody comes, and is shown to an opened page", () => {
 	preview(EDITED);
 	comes(2);
-	manager.io.listeners("connection")[0]();
-	assert.deepEqual(new Set(events()), new Set(["PROFILE_PREVIEW"]));
+	manager.io.listeners("connection")[0](new EventEmitter());
+	assert.deepEqual(new Set(events()), new Set(["PROFILE_PREVIEW", "MESSAGES"]));
 	assert.deepEqual(broker.payloads(TOPICS.state).at(-1), { mode: "user", profileId: 2 });
 	preview({ exit: true });
 	assert.deepEqual(shown.at(-1).layout, [place(2)]);

@@ -159,6 +159,50 @@ const MM = (function () {
 	};
 
 	/**
+	 * Messages for the person at the mirror, as a text in the middle. Modules
+	 * stay where they are, only darker (css/profile.css).
+	 * @param {Array} messages Everything that should be visible, { messageId, text }.
+	 */
+	const renderMessages = function (messages) {
+		let box = document.getElementById("mm-messages");
+		if (!box) {
+			box = document.createElement("div");
+			box.id = "mm-messages";
+			document.body.appendChild(box);
+		}
+		const wanted = new Set(messages.map((m) => String(m.messageId)));
+		const current = new Map();
+		for (const el of box.querySelectorAll(".mm-message:not(.leaving)")) {
+			if (wanted.has(el.dataset.id)) {
+				current.set(el.dataset.id, el);
+			} else {
+				el.classList.add("leaving");
+				setTimeout(() => el.remove(), 600);	// as long as the animation
+			}
+		}
+		for (const { messageId, text } of messages) {
+			let el = current.get(String(messageId));
+			if (!el) {
+				el = document.createElement("div");
+				el.dataset.id = messageId;
+				box.appendChild(el);
+			}
+			el.className = `mm-message${text.length > 80 ? " long" : ""}`;
+			el.textContent = text;	// never as HTML
+		}
+		document.body.classList.toggle("mm-has-message", messages.length > 0);
+	};
+
+	/**
+	 * Call when what was just changed is on the screen. A page nobody can see,
+	 * for example in a hidden tab, does not draw, so it never happens there.
+	 * @param {Function} callback Called once.
+	 */
+	const afterDrawing = function (callback) {
+		requestAnimationFrame(() => requestAnimationFrame(callback));
+	};
+
+	/**
 	 * Create dom objects for all modules that are configured for a specific position.
 	 */
 	const createDomObjects = function () {
@@ -807,17 +851,10 @@ const MM = (function () {
 					if (scene) renderSceneEditing(scene);
 				});
 
-				// A note sent from the Mirror Control app → alert module growl.
-				socket.on("MIRROR_MESSAGE", ({ title, message, timer }) => {
-					if (!message) return;
-					sendNotification("SHOW_ALERT", {
-						type: "notification",
-						title: title || undefined,
-						titleType: "text",
-						message,
-						messageType: "text", // render as plain text, never as HTML
-						timer: timer || undefined
-					}, null);
+				// Messages for the person at the mirror. The answer starts their time.
+				socket.on("MESSAGES", (messages) => {
+					renderMessages(messages);
+					afterDrawing(() => socket.emit("MESSAGES_DRAWN", messages.map((m) => m.messageId)));
 				});
 
 				// Hot-load a brand-new module without a page reload.
