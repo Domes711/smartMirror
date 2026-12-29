@@ -13,7 +13,7 @@ import shutil
 import threading
 import uuid
 
-from data import module_install_jobs
+from data import module_install_jobs, scene_instances
 from shared import db, systemctl
 from shared import paths
 
@@ -141,22 +141,19 @@ def uninstall(mtype: str) -> dict:
     if not MODULE_NAME_RE.match(mtype or ""):
         raise ValueError("neplatné jméno modulu")
 
-    from features.scenes import codegen, store as scene_store
-
     dest = os.path.join(paths.MM_MODULES_DIR, mtype)
     if os.path.isdir(dest):
         shutil.rmtree(dest)
 
     # FK cascade removes the layout rows referencing these instances, so
     # there is no manual sweep of defaults/windows any more.
-    removed = scene_store.remove_instances_of_type(mtype)
     row = catalog.lookup(mtype)
+    removed = scene_instances.delete_for_module(row["id"]) if row else set()
     if row and row["source"] == "installed":
         catalog.mark_uninstalled(mtype)
     else:
         catalog.remove(mtype)
 
-    codegen.generate(scene_store.load(), catalog.by_type())
     threading.Thread(target=systemctl.pm2_restart, daemon=True).start()
     return {"ok": True, "removed": mtype,
             "instances_removed": sorted(removed)}

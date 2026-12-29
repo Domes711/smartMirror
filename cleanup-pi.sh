@@ -40,7 +40,7 @@ pm2 kill 2>/dev/null || true
 
 # --- manual processes ---------------------------------------------------
 echo "▸ Killing stray manual processes…"
-for p in "features.camera.daemon" "features.radar.daemon" "features.distance.daemon" "features.presence.daemon" "features.display.daemon" "features.scenes.service" "features.modules.daemon" "features.ai_modules.daemon" "features.mic.daemon" "gateway" "start-magicmirror.sh"; do
+for p in "features.camera.daemon" "features.radar.daemon" "features.distance.daemon" "features.presence.daemon" "features.display.daemon" "features.scenes.daemon" "features.modules.daemon" "features.ai_modules.daemon" "features.mic.daemon" "gateway" "start-magicmirror.sh"; do
   pkill -f "$p" 2>/dev/null || true
 done
 

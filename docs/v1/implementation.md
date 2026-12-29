@@ -243,10 +243,11 @@ New and rewritten features have the same files and the same split as the current
 
 - `codegen.py` still writes `MagicMirror/config/pages.js` and `modules.js`. MagicMirror needs them because it loads modules from files when it starts. Write to a temporary file and rename it, so the mirror never reads half a file.
 - The id of a module in these files is its `profileModuleId`, as text. Profiles are keyed by `profileId`.
-- `module_config()` keeps translating values into the settings of modules that need another shape.
+- `module_config()` builds the settings of a module from the keys of its fields: `feeds[0].url` becomes `{"feeds": [{"url": …}]}`. No module has its own code here. A field of a nested setting has the whole path as its key, also in the store and in `fields.json` from the AI workshop, and fixed values belong to the defaults of the module.
 - A module that was not in the previous files is loaded with `core/command/module-load`. When it fails or times out, restart the mirror with pm2 and send `restarted` true.
 - Send `scenes/state` last, when everything is ready.
 - When the received layout is the same as the one already prepared, do nothing but send `state`.
+- When the restart itself fails, `restarted` stays false and the reason is in the log.
 
 ### `modules`
 
@@ -281,7 +282,9 @@ New and rewritten features have the same files and the same split as the current
 - **When no recognition comes within 8 seconds**, the person counts as unknown. The camera does not run, or `core` was restarted with somebody in front of the mirror.
 - **`command/active` true with nobody at the mirror** shows the default profile and starts the countdown `dimTimeoutS` right away. The state stays `user`, so the picture is not dimmed, and then changes to `asleep`. Somebody coming cancels the countdown.
 - **`event/recognition` is ignored while `asleep`.** The camera sends it in dev mode too, and that must not wake the mirror.
-- **`scenes/state`:** load the files again when `layoutVersion` differs from the loaded one. Compare for equality only. If the shown profile no longer exists in the files, switch to the default one.
+- **`scenes/state`:** load the files again when `layoutVersion` differs from the loaded one. Compare for equality only. If the shown profile no longer exists in the files, switch to the default one. A profile without any scenes keeps its name and is shown the scenes of the default one.
+- **When settings of a module changed or a module disappeared**, the page of the mirror is opened again, without a restart. New modules are added without it.
+- **The active scene** is checked every 10 seconds, so it also changes while nobody moves.
 - **`command/message`:** the confirmation must mean that the person could see it. Pass the message to the browser over the socket, let the browser answer after the message is drawn, and only then send the result `done`. If the shown profile is not the one in the command, the state is not `user`, or the browser does not answer within 5 seconds, send `notShown`. Hide the message after `remainingS`, on `message-hide` and when the profile changes.
 - **`module-load`** is today's hot load under a new name.
 - **`module-reload`** has to drop the old module from Node's cache, stop and start its helper and reload the page.

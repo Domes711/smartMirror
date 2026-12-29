@@ -273,7 +273,7 @@ const Loader = (function () {
 		 */
 		async hotLoadModule (moduleData) {
 			await loadModule(moduleData);
-			return moduleObjects[moduleObjects.length - 1] || null;
+			return moduleObjects.find((m) => m.identifier === moduleData.identifier) || null;
 		},
 
 		/**

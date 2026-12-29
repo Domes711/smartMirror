@@ -1,67 +1,42 @@
-"""Entrypoint for the scenes feature: `python3 -m features.scenes.service`.
+"""Rules of the `scenes` feature: prepare the files for the mirror and make
+sure it has every module that is in them.
 
-Owns the scene editor's MQTT RPC surface and the pages.js / modules.js
-codegen. Runs as its own systemd unit (`scenes`) so a crash here cannot take
-the module store or the camera down with it.
-
-There is no HTTP server and no port: every operation is MQTT (see rpc.py), so
-the process just mounts its endpoints and sleeps on the MQTT loop.
+Called by mqtt.py, calls codegen.py. Knows nothing about MQTT.
 """
 
-import argparse
 import logging
-import signal
-import threading
 
-from data import scene_windows as scene_windows_data
-from shared import db, paths
+from features.scenes import codegen
 
-from features.modules import catalog
-
-from . import codegen, rpc, store
-
-logging.basicConfig(level=logging.INFO,
-                    format="%(asctime)s %(levelname)s scenes: %(message)s")
-log = logging.getLogger("scenes")
-
-def bootstrap() -> None:
-    """Make the on-disk MagicMirror files match the DB at startup.
-
-    pages.js and the config.js managed block are per-Pi generated artefacts —
-    a fresh clone or a `git checkout` wipes them, so they are regenerated here
-    rather than only when the user presses Apply.
-    """
-    paths.ensure_var_dirs()
-    db.init()
-    catalog.seed_builtins()
-
-    # Fresh DB: write the starter scene so the mirror is not blank before the
-    # user opens the editor.
-    if not scene_windows_data.any_exist():
-        store.seed_if_empty()
-
-    try:
-        codegen.generate(store.load(), catalog.by_type())
-    except Exception as exc:  # noqa: BLE001
-        log.warning("layout bootstrap failed: %s", exc)
+log = logging.getLogger(__name__)
 
 
-def main() -> int:
-    argparse.ArgumentParser(description="Smart mirror scenes").parse_args()
+class Scenes:
+    def __init__(self, load_module, restart_mirror, send_state):
+        """load_module(module) -> bool: adds one to the running mirror.
+        restart_mirror() -> bool: whether it was really restarted."""
+        self._load_module = load_module
+        self._restart_mirror = restart_mirror
+        self._send_state = send_state
 
-    bootstrap()
-    rpc.mount()
-    log.info("scenes ready (MQTT only — no HTTP port)")
+    def prepare(self, settings: dict) -> None:
+        """The state goes last, the mirror reads the files when it comes."""
+        modules = codegen.modules(settings["profileModules"])
+        known = codegen.known_modules()
+        codegen.write(codegen.pages(settings["scenes"]), modules)
+        new = [m for m in modules if (m["id"], m["module"]) not in known]
+        restarted = not self._load(new) and self._restart()
+        log.info("layout with %d modules is ready, %d new", len(modules), len(new))
+        self._send_state({"layoutVersion": settings["layoutVersion"],
+                          "restarted": restarted})
 
-    # Nothing to serve: paho runs its own network thread, so park the main
-    # thread until systemd stops the unit.
-    stop = threading.Event()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(sig, lambda *_a: stop.set())
-    stop.wait()
-    log.info("shutting down")
-    return 0
+    def _load(self, modules: list[dict]) -> bool:
+        """Stops at the first one that fails, the restart loads the rest."""
+        return all(self._load_module(m) for m in modules)
 
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+    def _restart(self) -> bool:
+        log.warning("restarting the mirror")
+        restarted = self._restart_mirror()
+        if not restarted:
+            log.error("the mirror could not be restarted, new modules are missing")
+        return restarted

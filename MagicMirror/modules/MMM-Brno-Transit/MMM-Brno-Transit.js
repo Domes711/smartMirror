@@ -10,7 +10,8 @@ Module.register("MMM-Brno-Transit", {
         header: undefined,                       // overrides stopName as title
         stopName: "",
         stopId: undefined,                       // optional GTFS stop_id override
-        gtfsUrl: "FILL_IN_FROM_DATA_BRNO_CZ",
+        // IDS JMK feed, a stable address of data.brno.cz
+        gtfsUrl: "https://www.arcgis.com/sharing/rest/content/items/379d2e9a7907460c8ca7fda1f3e84328/data",
         gtfsRefreshHours: 168,                   // 1 week
         refreshSec: 60,
         perLine: 2,

@@ -1,4 +1,6 @@
-# Reference copy — setup.sh generates the live unit with the real paths/user.
+# Template — setup.sh substitutes the placeholders below and installs the
+# result to /etc/systemd/system/scenes.service. Edit this file, not the
+# generator, when the unit shape needs to change.
 [Unit]
 Description=Smart Mirror Scenes
 Documentation=https://github.com/Domes711/smartMirror
@@ -7,14 +9,14 @@ Wants=mosquitto.service
 
 [Service]
 Type=simple
-User=admin
-Group=admin
-WorkingDirectory=/home/admin/smartMirror/backend
-Environment="PYTHONPATH=/home/admin/smartMirror/backend"
+User=__USER__
+Group=__GROUP__
+WorkingDirectory=__BACKEND_DIR__
+Environment="PYTHONPATH=__BACKEND_DIR__"
 Environment="PYTHONUNBUFFERED=1"
 Environment="MQTT_BROKER=127.0.0.1"
 Environment="MQTT_PORT=1883"
-ExecStart=/usr/bin/python3 -m features.scenes.service
+ExecStart=__PYTHON__ -m features.scenes.daemon
 Restart=always
 RestartSec=10
 StandardOutput=journal

@@ -12,7 +12,6 @@ global.root_path = path.resolve(`${__dirname}/../`);
 // used to control fetch timeout for node_helpers
 const { setGlobalDispatcher, Agent } = require("undici");
 
-const express = require("express");
 const ProfileManager = require("./profile");
 const Server = require("./server");
 const Utils = require("./utils");
@@ -65,6 +64,7 @@ function App () {
 	/**
 	 * Loads a specific module.
 	 * @param {string} module The name of the module (including subpath).
+	 * @returns {boolean | void} false when it is missing or its helper cannot be used
 	 */
 	function loadModule (module) {
 		const elements = module.split("/");
@@ -85,10 +85,12 @@ function App () {
 
 		const moduleFile = `${moduleFolder}/${moduleName}.js`;
 
+		let isUsable = true;
 		try {
 			fs.accessSync(moduleFile, fs.constants.R_OK);
 		} catch {
 			Log.warn(`No ${moduleFile} found for module: ${moduleName}.`);
+			isUsable = false;
 		}
 
 		const helperPath = `${moduleFolder}/node_helper.js`;
@@ -108,7 +110,7 @@ function App () {
 				Module = require(helperPath);
 			} catch (e) {
 				Log.error(`Error when loading ${moduleName}:`, e.message);
-				return;
+				return false;
 			}
 			let m = new Module();
 
@@ -118,7 +120,7 @@ function App () {
 					Log.log("Version is ok!");
 				} else {
 					Log.warn(`Version is incorrect. Skip module: '${moduleName}'`);
-					return;
+					return false;
 				}
 			}
 
@@ -128,6 +130,7 @@ function App () {
 
 			m.loaded();
 		}
+		return isUsable;
 	}
 
 	/**
@@ -225,43 +228,23 @@ function App () {
 		const { app, io } = await httpServer.open();
 		Log.log("Server started ...");
 
-		// Hot-load endpoint: loads a new module's node_helper at runtime without restart.
-		// Called by the scenes feature when a brand-new module is placed in a scene.
-		app.use(express.json());
-		// Load a module into the running core. Shared by the HTTP route below
-		// and, from step 16 of docs/v1/plan.md, by the command `module-load` — the
-		// scenes feature drives this over MQTT now, HTTP stays for manual use.
-		const hotLoadModule = async ({ moduleName, moduleId, moduleConfig }) => {
-			if (!moduleName) return { ok: false, error: "moduleName required", status: 400 };
-			Log.info(`[hot-load] Request: ${moduleName} (id: ${moduleId})`);
-
-			if (nodeHelpers.some((h) => h.name === moduleName)) {
-				Log.info(`[hot-load] ${moduleName} already loaded — signalling browser`);
-				io.emit("MODULE_HOT_LOAD", { moduleName, moduleId, moduleConfig });
-				return { ok: true, alreadyLoaded: true, status: 200 };
-			}
-
+		// Add a module to the running mirror, for the command `module-load`.
+		// Throws when it cannot run, then a restart may help.
+		const addModule = async (name) => {
+			if (nodeHelpers.some((h) => h.name === name)) return;
+			if (loadModule(name) === false) throw new Error(`module ${name} cannot be loaded`);
+			const helper = nodeHelpers.find((h) => h.name === name);
+			if (!helper) return; // it has none
 			try {
-				loadModule(moduleName);
-				const newHelper = nodeHelpers[nodeHelpers.length - 1];
-				if (newHelper && newHelper.name === moduleName) {
-					newHelper.setExpressApp(app);
-					newHelper.setSocketIO(io);
-					await newHelper.start();
-					Log.info(`[hot-load] ${moduleName} node_helper started`);
-				}
-				io.emit("MODULE_HOT_LOAD", { moduleName, moduleId, moduleConfig });
-				return { ok: true, status: 200 };
-			} catch (e) {
-				Log.error(`[hot-load] Failed for ${moduleName}:`, e.message);
-				return { ok: false, error: e.message, status: 500 };
+				helper.setExpressApp(app);
+				helper.setSocketIO(io);
+				await helper.start();
+			} catch (error) {
+				// Otherwise the next attempt would think that it runs.
+				nodeHelpers = nodeHelpers.filter((h) => h !== helper);
+				throw error;
 			}
 		};
-
-		app.post("/module/hot-load", async (req, res) => {
-			const { status, ...result } = await hotLoadModule(req.body || {});
-			return res.status(status).json(result);
-		});
 
 		const nodePromises = [];
 		for (let nodeHelper of nodeHelpers) {
@@ -286,7 +269,7 @@ function App () {
 		});
 
 		// Start core profile manager (presence → layout → Face ID indicator)
-		profileManager = new ProfileManager(io);
+		profileManager = new ProfileManager(io, { modules: config.modules, loadModule: addModule });
 		profileManager.start();
 
 		Log.log("Sockets connected & modules started ...");

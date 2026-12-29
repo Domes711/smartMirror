@@ -11,7 +11,7 @@ const PROFILES = [
 	{ profileId: 2, name: "Domesek", isDefault: false }
 ];
 
-let broker, manager, shown;
+let broker, manager, shown, modules, loadModule;
 const mode = () => {
 	const { mode, profileId } = broker.sent.findLast((m) => m.topic === TOPICS.state).payload;
 	return `${mode} ${profileId}`;
@@ -23,12 +23,14 @@ const wait = (seconds) => mock.timers.tick(seconds * 1000);
 
 beforeEach(() => {
 	mock.timers.reset();
-	mock.timers.enable({ apis: ["setTimeout"] });
+	mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
 	broker = new FakeBroker();
 	const io = new EventEmitter();
 	shown = [];
 	io.emit = (event, data) => shown.push({ event, ...data });
-	manager = new ProfileManager(io, new Bus(broker.connect));
+	modules = [];
+	loadModule = async () => {};
+	manager = new ProfileManager(io, { modules, loadModule: (name) => loadModule(name) }, new Bus(broker.connect));
 	broker.retained.set(TOPICS.profiles, JSON.stringify({ profiles: PROFILES }));
 	broker.retained.set(TOPICS.config, JSON.stringify({ profileId: 1, dimTimeoutS: 30 }));
 });
@@ -71,8 +73,8 @@ for (const [id, variant, state] of [
 	});
 }
 
-test("it listens to what the workflows say, scenes come in step 16", () => {
-	assert.deepEqual(new Set([...manager.bus.subscriptions(), "smartmirror/scenes/state"]), new Set(SUBSCRIPTIONS));
+test("it listens to what the workflows say", () => {
+	assert.deepEqual(new Set(manager.bus.subscriptions()), new Set(SUBSCRIPTIONS));
 });
 
 // --- beyond the workflows ------------------------------------------------------
@@ -216,21 +218,4 @@ test("the browser gets the name, and a new one without a new state", () => {
 	assert.equal(broker.sent.length, before);
 	recognized(null);
 	assert.equal(shown.at(-1).isKnown, false);
-});
-
-test("the layout follows the time, the person and the old files", () => {
-	begin("known");
-	const clock = [{ id: "clock", position: "top_left" }];
-	const mail = [{ id: "mail", position: "top_left" }];
-	manager.pages = {
-		defaults: { default: clock, 2: mail },
-		default: { always: { from: "* * * * *", to: "0 0 1 1 *", layout: mail } }
-	};
-	assert.deepEqual(manager._resolveLayout(), mail);
-	recognized(null);
-	assert.deepEqual(manager._resolveLayout(), mail);	// the active scene
-	manager.pages.default = { wrong: { from: "nonsense", to: "x", layout: mail } };
-	assert.deepEqual(manager._resolveLayout(), clock);
-	manager.pages = null;
-	assert.deepEqual(manager._resolveLayout(), []);
 });

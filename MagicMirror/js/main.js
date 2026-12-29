@@ -22,6 +22,7 @@ const MM = (function () {
 			if (!entry || !entry.id || !entry.position) continue;
 			wantedById.set(entry.id, entry.position);
 		}
+		const placed = new Map();
 		for (const mod of modules) {
 			// Overlay modules (alert) own their own DOM and visibility — moving
 			// or hiding them here would break notifications.
@@ -32,12 +33,25 @@ const MM = (function () {
 			if (pos) {
 				const region = document.querySelector(".region." + pos.replace(/_/g, "."));
 				const target = (region && region.querySelector(":scope > .container")) || region;
-				if (target && elNode.parentElement !== target) target.appendChild(elNode);
+				if (target) placed.set(mod.data.id, { elNode, target });
 				mod.show(0, () => {}, { lockString: "mm-profile" });
 			} else {
 				mod.hide(0, () => {}, { lockString: "mm-profile" });
 			}
 		}
+		// In the order of the layout. What is already right stays, moving would
+		// restart animations and iframes.
+		const previous = new Map();
+		for (const id of wantedById.keys()) {
+			if (!placed.has(id)) continue;
+			const { elNode, target } = placed.get(id);
+			const before = previous.get(target);
+			const isRight = elNode.parentElement === target
+				&& (!before || before.compareDocumentPosition(elNode) & Node.DOCUMENT_POSITION_FOLLOWING);
+			if (!isRight) target.appendChild(elNode);
+			previous.set(target, elNode);
+		}
+		updateWrapperStates();
 	};
 
 	/**
@@ -807,12 +821,16 @@ const MM = (function () {
 				});
 
 				// Hot-load a brand-new module without a page reload.
-				// Triggered by the scenes feature after it registers the module in config.js.
-				socket.on("MODULE_HOT_LOAD", async ({ moduleName, moduleId, moduleConfig }) => {
+				// One after another: two profiles can add the same module at once.
+				let hotLoads = Promise.resolve();
+				socket.on("MODULE_HOT_LOAD", (data) => {
+					hotLoads = hotLoads.then(() => hotLoad(data)).catch(Log.error);
+				});
+				const hotLoad = async ({ moduleName, moduleId, moduleConfig }) => {
 					Log.info(`[MM] Hot-loading module: ${moduleName} (id: ${moduleId})`);
 
 					// Skip if we already have an instance of this module
-					if (modules.some((m) => m.name === moduleName && (m.data.id === moduleId || !moduleId))) {
+					if (modules.some((m) => m.data?.id === moduleId)) {
 						Log.info(`[MM] ${moduleName} already in modules — skipping hot-load`);
 						return;
 					}
@@ -832,8 +850,8 @@ const MM = (function () {
 					const idx = modules.length;
 					const moduleData = {
 						index: idx,
-						identifier: `module_hot_${idx}_${moduleName}`,
-						id: moduleId || null,
+						identifier: `module_hot_${moduleId}_${moduleName}`,
+						id: moduleId,
 						name: moduleName,
 						path: folder,
 						file: `${moduleName}.js`,
@@ -860,7 +878,7 @@ const MM = (function () {
 					} catch (e) {
 						Log.error(`[MM] Hot-load failed for ${moduleName}:`, e);
 					}
-				});
+				};
 			}
 
 			if (config.reloadAfterServerRestart) {
@@ -976,11 +994,14 @@ const MM = (function () {
 			const staging = document.getElementById("mm-hot-staging") || document.body;
 			staging.appendChild(dom);
 
-			await updateDom(mObj, 0);
+			// The same order as when the mirror starts, modules count on it.
 			await mObj.start();
+			sendNotification("ALL_MODULES_STARTED", null, null, mObj);
+			await updateDom(mObj, 0);
 
 			updateWrapperStates();
 			sendNotification("MODULE_DOM_CREATED", null, null, mObj);
+			sendNotification("DOM_OBJECTS_CREATED", null, null, mObj);
 		},
 
 		/**

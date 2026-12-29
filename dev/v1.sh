@@ -13,12 +13,13 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 VAR_DIR="dev/var"
 LOG_DIR="dev/logs/v1"
+MIRROR_PID_FILE="$VAR_DIR/mirror.pid"
 PASSWORD_FILE="$VAR_DIR/mqtt-password"
 HASHED_FILE="$VAR_DIR/mosquitto.passwd"
 VENV_DIR="$PWD/dev/.venv"
 
 # Finished features, added step by step.
-FEATURES=(data radar distance presence display camera mic speaker gateway)
+FEATURES=(data radar distance presence display camera mic speaker scenes gateway)
 
 ensure_password() {
   if [ -s "$PASSWORD_FILE" ] && [ -s "$HASHED_FILE" ]; then return; fi
@@ -54,7 +55,22 @@ export_environment() {
   export GATEWAY_PORT=8100
   # Devices a Mac does not have are pretended by the features.
   export MIRROR_FAKE_HARDWARE="${MIRROR_FAKE_HARDWARE:-1}"
+  # On the real mirror pm2 restarts it, here run_mirror does.
+  export PM2_BIN="$PWD/dev/pm2.sh"
   export PATH="$VENV_DIR/bin:$PATH"
+}
+
+# Starts the mirror again whenever it ends, like pm2.
+run_mirror() {
+  local node=""
+  trap 'rm -f "$MIRROR_PID_FILE"; kill "$node" 2>/dev/null; wait "$node"; exit 0' INT TERM
+  while true; do
+    (cd MagicMirror && exec node ./serveronly) &
+    node=$!
+    echo "$node" >"$MIRROR_PID_FILE"
+    wait "$node" || true
+    sleep 1
+  done
 }
 
 PIDS=()
@@ -101,7 +117,7 @@ start_all() {
   if [ ! -d MagicMirror/node_modules ]; then
     (cd MagicMirror && npm run install-mm)
   fi
-  (cd MagicMirror && exec node ./serveronly) >"$LOG_DIR/core.log" 2>&1 &
+  run_mirror >"$LOG_DIR/core.log" 2>&1 &
   PIDS+=("$!")
   echo "mirror      http://localhost:8080"
   echo "dev app     http://localhost:5174"

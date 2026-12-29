@@ -1,19 +1,36 @@
-"""MQTT topics owned by the scenes feature."""
+"""Messages of the `scenes` feature. No rules, those are in service.py.
 
-APPLIED = "smartmirror/scenes/applied"   # out: a new layout is live
-PREVIEW = "smartmirror/profile/preview"  # out: live preview while editing
-                                          #      (consumed by MagicMirror/js/profile.js)
+The settings contain passwords of modules, never log them.
+"""
 
-# ---- RPC endpoints (request/reply — see MqttClient.serve) ---------------- #
-RPC = "smartmirror/scenes/rpc"
-RPC_LAYOUT_GET = f"{RPC}/layout/get"      # in: {} → the whole layout store
-RPC_LAYOUT_PUT = f"{RPC}/layout/put"      # in: the store → {"ok"}
-RPC_LAYOUT_APPLY = f"{RPC}/layout/apply"  # in: {} → {ok,restarted,reload_needed}
-RPC_MODULES_GET = f"{RPC}/modules/get"    # in: {} → catalog + taken ids
+import logging
 
-# Hot-load a newly placed module into the running MagicMirror core. Replaces
-# the HTTP POST /module/hot-load the scenes feature used to make; the core
-# already has an MQTT client (js/profile.js), so this closes the last
-# backend→core HTTP hop. The core answers on HOT_LOAD_RESULT.
-HOT_LOAD = "smartmirror/core/hot-load"            # out: {moduleName,moduleId,moduleConfig}
-HOT_LOAD_RESULT = "smartmirror/core/hot-load/result"  # in:  {moduleId, ok}
+from features.scenes.constants import MODULE_LOAD_TIMEOUT_S
+from features.scenes.service import Scenes
+from shared.bus import Bus, BusError
+
+log = logging.getLogger(__name__)
+
+
+class ScenesMqtt:
+    def __init__(self, bus: Bus, restart_mirror):
+        self.bus = bus
+        self.scenes = Scenes(self._load_module, restart_mirror, bus.state)
+        bus.uses("core", "module-load")
+        # Waits for the mirror, so layouts are prepared one after another.
+        bus.on_config(self.scenes.prepare)
+
+    def start(self) -> None:
+        self.bus.start()
+
+    def _load_module(self, module: dict) -> bool:
+        try:
+            self.bus.request("core", "module-load", {
+                "profileModuleId": int(module["id"]),
+                "moduleName": module["module"],
+                "moduleConfig": module["config"],
+            }, timeout=MODULE_LOAD_TIMEOUT_S)
+            return True
+        except BusError as e:
+            log.warning("module %s was not loaded: %s", module["module"], e.code)
+            return False

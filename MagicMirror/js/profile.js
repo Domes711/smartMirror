@@ -1,47 +1,72 @@
 /**
- * ProfileManager: connects who is at the mirror (profile_state.js) with the
- * other features (bus.js) and with the browser (socket.io, main.js).
+ * ProfileManager: connects who is at the mirror (profile_state.js) and what is
+ * shown (layout.js) with the other features (bus.js) and with the browser
+ * (socket.io, main.js).
  *
  * To the browser:
  *   PROFILE_STATE { mode, profileId, name, isKnown, layout }
+ *   PROFILE_PREVIEW { layout, scene }    a scene that is being edited
+ *   MODULE_HOT_LOAD { moduleName, moduleId, moduleConfig }
+ *   RELOAD                               open the page again
+ * A layout is a list of { id, position }.
  */
 
-const path = require("node:path");
 const Log = require("logger");
-const cronParser = require("cron-parser");
 const { Bus, BusError, TOPICS } = require("./bus");
+const { Layout } = require("./layout");
 const { ProfileState } = require("./profile_state");
 
-// The key of the default profile in files made by the old version. Step 16
-// replaces them with files that have numbers.
-const OLD_DEFAULT_KEY = "default";
+// The editor sends the preview after every change. When it disappears without
+// ending it, the mirror must not stay like that.
+const PREVIEW_TIMEOUT_S = 90;
+// Scenes start and end on a whole minute, also when nothing else happens.
+const SCENE_CHECK_S = 10;
+// The name becomes a path to a folder.
+const MODULE_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 
 class ProfileManager {
-	constructor (io, bus = new Bus()) {
+	/**
+	 * @param {object} io socket.io
+	 * @param {object} core
+	 * @param {object[]} core.modules the modules of the running mirror
+	 * @param {Function} core.loadModule async (name), starts its node_helper or throws
+	 * @param {Bus} bus replaced in tests
+	 */
+	constructor (io, { modules, loadModule }, bus = new Bus()) {
 		this.io = io;
 		this.bus = bus;
-		this.pages = null;
+		this.layout = new Layout(modules);
 		this.state = new ProfileState(() => this._changed());
+		this._loadModule = loadModule;
+		this._layoutVersion = null;
+		this._preview = null;	// what the browser shows instead of the scene
+		this._previewTimer = null;
 
 		bus.on(TOPICS.config, ({ dimTimeoutS }) => this.state.setDimTimeout(dimTimeoutS));
 		bus.on(TOPICS.profiles, ({ profiles }) => this.state.setProfiles(Array.isArray(profiles) ? profiles : []));
 		bus.on(TOPICS.presence, ({ present }) => this.state.setPresent(present === true));
 		bus.on(TOPICS.recognition, ({ profileId }) => this.state.recognized(profileId ?? null));
+		bus.on(TOPICS.scenes, ({ layoutVersion }) => this._newLayout(layoutVersion));
 		bus.onCommand("active", ({ active }) => {
 			if (typeof active !== "boolean") throw new BusError("invalidInput");
 			this.state.setActive(active);
 		});
+		bus.onCommand("preview", (payload) => this._setPreview(payload));
+		bus.onCommand("module-load", (payload) => this._addModule(payload));
 	}
 
 	start () {
-		this._loadPages();
+		this.layout.load();
 		this._report();
 		this.bus.start();
 		// The page was opened again, or the mirror was restarted under it.
 		this.io.on("connection", () => this._showInBrowser());
+		this._sceneTimer = setInterval(() => this._checkScene(), SCENE_CHECK_S * 1000);
 	}
 
 	stop () {
+		clearInterval(this._sceneTimer);
+		clearTimeout(this._previewTimer);
 		this.state.stop();
 		this.bus.stop();
 	}
@@ -61,62 +86,85 @@ class ProfileManager {
 		this.bus.state({ mode, profileId });
 	}
 
+	// --- browser -----------------------------------------------------------------
+
 	_showInBrowser () {
+		if (this._preview) {
+			this.io.emit("PROFILE_PREVIEW", this._preview);
+			return;
+		}
 		const { mode, profileId, profile, defaultProfileId } = this.state;
+		const layout = this._places();
+		this._shownPlaces = JSON.stringify(layout);
 		this.io.emit("PROFILE_STATE", {
 			mode,
 			profileId,
 			name: profile ? profile.name : "",
 			isKnown: profileId !== null && profileId !== defaultProfileId,
-			layout: this._resolveLayout()
+			layout
 		});
 	}
 
-	// --- layout ------------------------------------------------------------------
+	_places () {
+		return this.layout.placesFor(this.state.profileId, this.state.defaultProfileId);
+	}
 
-	_loadPages () {
-		const file = path.resolve(global.root_path, "config", "pages.js");
-		try {
-			delete require.cache[require.resolve(file)];
-			this.pages = require(file);
-		} catch (error) {
-			Log.warn("[Profile] config/pages.js cannot be used:", error.message);
-			this.pages = null;
+	_checkScene () {
+		if (!this._preview && JSON.stringify(this._places()) !== this._shownPlaces) this._showInBrowser();
+	}
+
+	// --- scenes ------------------------------------------------------------------
+
+	/** The files are ready. The version comes again after every reconnect. */
+	_newLayout (version) {
+		if (version === this._layoutVersion) return;
+		this._layoutVersion = version;
+		Log.info(`[Profile] layout ${version}`);
+		// After RELOAD the browser connects again and gets everything.
+		if (this.layout.load()) this.io.emit("RELOAD");
+		else this._showInBrowser();
+	}
+
+	/** Without a restart. When it fails, `scenes` restarts the mirror. */
+	async _addModule ({ profileModuleId, moduleName, moduleConfig }) {
+		if (!Number.isInteger(profileModuleId) || typeof moduleName !== "string" || !MODULE_NAME.test(moduleName)
+			|| moduleConfig === null || typeof moduleConfig !== "object") {
+			throw new BusError("invalidInput");
+		}
+		await this._loadModule(moduleName);
+		const id = String(profileModuleId);
+		switch (this.layout.add({ id, module: moduleName, config: moduleConfig })) {
+			case "new":
+				this.io.emit("MODULE_HOT_LOAD", { moduleName, moduleId: id, moduleConfig });
+				break;
+			case "changed":
+				this.io.emit("RELOAD");
+				break;
+			default:	// the mirror started with it
 		}
 	}
 
-	/** Modules and their places: the active scene, otherwise the default one. */
-	_resolveLayout () {
-		if (!this.pages) return [];
-		const defaults = this.pages.defaults || {};
-		const { profileId } = this.state;
-		const key = profileId !== null && (this.pages[profileId] || defaults[profileId])
-			? String(profileId)
-			: OLD_DEFAULT_KEY;
-		const scene = this._activeScene(this.pages[key] || {}, new Date());
-		const layout = scene ? scene.layout : defaults[key];
-		return Array.isArray(layout) ? layout : [];
+	_setPreview ({ exit, layout, scene }) {
+		if (exit !== true && !Array.isArray(layout)) throw new BusError("invalidInput");
+		clearTimeout(this._previewTimer);
+		if (exit === true) {
+			this._endPreview();
+			return;
+		}
+		this._preview = {
+			layout: layout.map((m) => ({ id: String(m?.profileModuleId), position: m?.position })),
+			scene: scene || null
+		};
+		this._previewTimer = setTimeout(() => this._endPreview(), PREVIEW_TIMEOUT_S * 1000);
+		this._showInBrowser();
 	}
 
-	/** Of the scenes that have started and not ended yet, the latest one. */
-	_activeScene (scenes, now) {
-		let latest = null;
-		let latestStart = -Infinity;
-		for (const [name, scene] of Object.entries(scenes)) {
-			if (!scene || !scene.from || !scene.to) continue;
-			try {
-				const last = (cron) => cronParser.parseExpression(cron, { currentDate: now }).prev().getTime();
-				const start = last(scene.from);
-				if (start > last(scene.to) && start > latestStart) {
-					latest = scene;
-					latestStart = start;
-				}
-			} catch (error) {
-				Log.warn(`[Profile] scene ${name} has a wrong time:`, error.message);
-			}
-		}
-		return latest;
+	_endPreview () {
+		if (!this._preview) return;
+		this._preview = null;
+		this._showInBrowser();
 	}
 }
 
 module.exports = ProfileManager;
+module.exports.PREVIEW_TIMEOUT_S = PREVIEW_TIMEOUT_S;

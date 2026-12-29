@@ -101,7 +101,7 @@ const checkDeprecatedOptions = (userConfig) => {
  * Keeping this a generated JS file rather than reading SQLite here is
  * deliberate: the core needs no database driver, and the file is loaded by the
  * same plain `require()` the core already uses for `config/pages.js`.
- * @returns {object[]} module instances, or [] when the file is absent/invalid
+ * @returns {object[]|null} module instances, null when the file is absent/invalid
  */
 const loadModulesFile = () => {
 	const modulesPath = `${global.root_path}/config/modules.js`;
@@ -115,7 +115,7 @@ const loadModulesFile = () => {
 		const mods = require(modulesPath);
 		if (!Array.isArray(mods)) {
 			Log.error("config/modules.js did not export an array — no modules loaded");
-			return [];
+			return null;
 		}
 		Log.log(`Loaded ${mods.length} module instance(s) from config/modules.js`);
 		return mods;
@@ -125,7 +125,7 @@ const loadModulesFile = () => {
 		} else {
 			Log.error(`Could not load config/modules.js: ${error.message}`);
 		}
-		return [];
+		return null;
 	}
 };
 
@@ -203,7 +203,7 @@ const loadConfig = () => {
 		// the scenes feature — the DB is the single source of truth. The
 		// `modules` array in config.js is ignored: add modules through the app
 		// (Scény), not by editing this file.
-		const dbModules = loadModulesFile();
+		const dbModules = loadModulesFile() || [];
 		configObj.fullConf.modules = dbModules;
 		if (configObj.redactedConf) configObj.redactedConf.modules = dbModules;
 
@@ -333,4 +333,4 @@ const validateModulePositions = (data) => {
 	}
 };
 
-module.exports = { loadConfig, getModulePositions, moduleHasValidPosition, getAvailableModulePositions, checkConfigFile };
+module.exports = { loadConfig, loadModulesFile, getModulePositions, moduleHasValidPosition, getAvailableModulePositions, checkConfigFile };

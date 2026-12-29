@@ -19,7 +19,8 @@ const TOPICS = {
 	commands: `${BASE}/command/+`,
 	profiles: "smartmirror/data/state/profiles",
 	presence: "smartmirror/presence/state",
-	recognition: "smartmirror/camera/event/recognition"
+	recognition: "smartmirror/camera/event/recognition",
+	scenes: "smartmirror/scenes/state"
 };
 
 const REMEMBERED_RESULTS = 200;

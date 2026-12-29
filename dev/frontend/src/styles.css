@@ -398,3 +398,70 @@ audio {
     max-height: 60vh;
   }
 }
+.row .cron {
+  width: 110px;
+}
+
+/* the picture of the mirror in Placement */
+.canvas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper-3);
+}
+.canvas .region {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 5px;
+  min-height: 78px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper);
+}
+.canvas .wide {
+  grid-column: 1 / -1;
+  min-height: 62px;
+}
+.canvas .target {
+  width: 100%;
+  padding: 3px 4px;
+  border: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: 10px;
+  text-align: left;
+}
+.canvas.held .region {
+  border: 1px dashed var(--butter-line);
+  background: var(--butter-soft);
+}
+/* The whole place can be tapped, also over modules that are there. */
+.canvas.held .region {
+  position: relative;
+}
+.canvas.held .target::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.canvas .chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+}
+button.chosen {
+  border-color: var(--ink);
+  background: var(--butter);
+}
+button.chosen .note {
+  color: var(--ink-2);
+}

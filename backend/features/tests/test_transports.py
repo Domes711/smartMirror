@@ -7,10 +7,6 @@ tests pin the two together — if someone adds an HTTP route without an RPC
 topic (or vice versa), this fails.
 """
 
-import threading
-
-import pytest
-
 from shared.http import Router
 
 
@@ -34,90 +30,6 @@ class RecordingClient:
 
 def _http_paths(router: Router):
     return {(method, rx.pattern) for method, rx, _fn in router.routes}
-
-
-# --------------------------------------------------------------------------- #
-# scenes — MQTT only, no HTTP surface at all
-# --------------------------------------------------------------------------- #
-def test_scenes_exposes_every_operation_on_mqtt(sandbox, monkeypatch):
-    from features.modules import catalog
-    from features.scenes import rpc, mqtt as topics
-    catalog.seed_builtins()
-
-    rec = RecordingClient()
-    monkeypatch.setattr(rpc, "client", lambda: rec)
-    rpc.mount()
-
-    assert set(rec.served) == {
-        topics.RPC_LAYOUT_GET, topics.RPC_LAYOUT_PUT,
-        topics.RPC_LAYOUT_APPLY, topics.RPC_MODULES_GET,
-    }
-
-
-def test_scenes_mount_takes_no_router(sandbox, monkeypatch):
-    """The feature has no binary or streaming payload, so it serves no HTTP
-    and `mount()` must not ask for a Router."""
-    import inspect
-    from features.scenes import rpc
-    assert list(inspect.signature(rpc.mount).parameters) == []
-
-
-def test_scenes_layout_get_returns_the_store(sandbox, monkeypatch):
-    from features.modules import catalog
-    from features.scenes import rpc, mqtt as topics, store
-    catalog.seed_builtins()
-    store.seed_if_empty()
-
-    rec = RecordingClient()
-    monkeypatch.setattr(rpc, "client", lambda: rec)
-    rpc.mount()
-
-    result = rec.served[topics.RPC_LAYOUT_GET]({})
-    assert set(result) >= {"defaults", "windows", "instances"}
-
-
-def test_scenes_layout_put_validates_over_mqtt(sandbox, monkeypatch):
-    """Validation must not be an HTTP-layer concern."""
-    from features.modules import catalog
-    from features.scenes import rpc, mqtt as topics
-    catalog.seed_builtins()
-
-    rec = RecordingClient()
-    monkeypatch.setattr(rpc, "client", lambda: rec)
-    rpc.mount()
-
-    with pytest.raises(rpc.InvalidLayout) as exc:
-        rec.served[topics.RPC_LAYOUT_PUT]({
-            "_rid": "x", "_reply": "y",
-            "defaults": {"default": [{"id": "a", "position": "NOPE"}]},
-            "windows": {}, "instances": [],
-        })
-    assert exc.value.status == 400
-
-
-def test_layout_put_ignores_the_rpc_envelope(sandbox, monkeypatch):
-    """`_rid`/`_reply` must not leak into the stored layout."""
-    from features.modules import catalog
-    from features.scenes import rpc, mqtt as topics, store
-    catalog.seed_builtins()
-    store.seed_if_empty()
-    current = store.load()
-
-    rec = RecordingClient()
-    monkeypatch.setattr(rpc, "client", lambda: rec)
-    rpc.mount()
-
-    rec.served[topics.RPC_LAYOUT_PUT]({"_rid": "r1", "_reply": "t/back",
-                                       **current})
-    saved = store.load()
-    assert "_rid" not in saved and "_reply" not in saved
-
-
-def test_gateway_has_no_scenes_route(sandbox):
-    """Scenes has no port, so nothing may route to it."""
-    import gateway
-    for path in ("/layout", "/layout/apply", "/modules"):
-        assert gateway.route_for(path) is None, path
 
 
 # --------------------------------------------------------------------------- #

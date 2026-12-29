@@ -27,11 +27,11 @@ SHIPPED = {
     "alert": ("Upozornění", []),
     "compliments": ("Komplimenty", []),
     "MMM-GoogleCalendar": ("Google kalendář", [
-        _field("calendarID", "Calendar ID",
+        _field("calendars[0].calendarID", "Calendar ID",
                placeholder="…@group.calendar.google.com")]),
     "newsfeed": ("Zprávy (RSS)", [
-        _field("url", "RSS URL", placeholder="https://…/rss"),
-        _field("title", "Název", required=False, placeholder="Zprávy")]),
+        _field("feeds[0].url", "RSS URL", placeholder="https://…/rss"),
+        _field("feeds[0].title", "Název", required=False, placeholder="Zprávy")]),
     "MMM-Mail": ("E-mail", [
         _field("host", "IMAP host"),
         _field("user", "Uživatel"),

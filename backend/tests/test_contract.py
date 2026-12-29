@@ -19,6 +19,7 @@ from features.mic.mqtt import MicMqtt
 from features.presence.mqtt import PresenceMqtt
 from features.radar.fake_driver import FakeRadar
 from features.radar.mqtt import RadarMqtt
+from features.scenes.mqtt import ScenesMqtt
 from features.speaker.fake_driver import FakeSpeaker
 from features.speaker.mqtt import SpeakerMqtt
 from shared import topics
@@ -39,6 +40,7 @@ FINISHED = {
     "presence": PresenceMqtt,
     "mic": lambda bus: MicMqtt(bus, FakeMic()),
     "speaker": lambda bus: SpeakerMqtt(bus, FakeSpeaker()),
+    "scenes": lambda bus: ScenesMqtt(bus, Mock()),
 }
 
 
